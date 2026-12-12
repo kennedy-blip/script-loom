@@ -180,3 +180,24 @@ test('Fountain import, styled FDX round trip, and the optional stateless share r
   expect(doc.raw).toBe(await page.locator('.capture').inputValue());
   expect((await request.post('/api/share',{data:{code:'broken'}})).status()).toBe(400);
 });
+
+test('the download hub advertises the full APK only for a matching verified release record',async({page})=>{
+  const {releaseURL,tag,repo}=await import('../../src/lib/apk/release.js');
+  const asset={name:'scriptloom.apk',state:'uploaded',browser_download_url:releaseURL,size:17_000_000,digest:'sha256:'+'f'.repeat(64)};
+  let available=false;
+  await page.route(`https://api.github.com/repos/${repo}/releases/tags/${tag}`,route=>route.fulfill(available
+    ? {json:{assets:[asset],prerelease:true}} : {status:404,json:{}}));
+  await start(page);
+  await page.getByTitle('Export & share').click();await page.getByText('Get the Android app').click();
+  await expect(page.getByText('Find a tested build in GitHub Actions')).toBeVisible();
+  const link=page.getByRole('link',{name:'Download Android APK'});
+  await expect(link).toHaveCount(0);
+  available=true;await page.getByText('Retry',{exact:true}).click();
+  await expect(link).toHaveAttribute('href',releaseURL);
+  await expect(page.getByLabel('SHA-256 checksum')).toHaveValue('f'.repeat(64));
+  await expect(page.getByText(/Test build · A different signing key/)).toBeVisible();
+  expect(await decodeSymbol(page)).toBe(releaseURL);
+  await page.getByRole('button',{name:'Bootstrap',exact:true}).click();
+  await expect(page.getByText('Download bootstrap APK',{exact:true})).toBeVisible();
+  await expect(page.getByLabel('SHA-256 checksum')).not.toHaveValue('f'.repeat(64));
+});

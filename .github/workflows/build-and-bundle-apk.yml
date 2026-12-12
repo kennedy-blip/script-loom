@@ -94,7 +94,7 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           name: Android-packages
-      - name: Publish the exact tested binaries and verify the public download
+      - name: Publish the two tested packages and checksums
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -104,11 +104,23 @@ jobs:
           sha256sum --check SHA256SUMS
           tag=v1.0.0-build.61
           options=()
-          note='ScriptLoom for Android 7 or newer (target SDK 34). Choose scriptloom.apk for the full offline studio. The smaller bootstrap is a separate scratchpad and prompter.'
+          note='**Install `scriptloom.apk` for the full offline studio.** Android 7.0+ (target SDK 34) with a current Android System WebView.'
           if [[ "$TEMPORARY" != false ]]; then
             options+=(--prerelease)
-            note+=$'\n\nPreview signed with a one-build CI key. Export your drafts before uninstalling or switching signatures.'
+            note+=$'\n\n> **Test release:** The full studio uses a one-build CI signing key. Export your projects before changing builds. Android may require uninstalling first, which removes the local vault.'
           fi
+          note+=$'\n\nWrite and export screenplays, rehearse with the bundled stereo cast, or use the mirrored prompter. The separate `scriptloom-bootstrap.apk` is a single-draft scratchpad and prompter. It does not share the full studio’s vault.'
+          note+=$'\n\n### SHA-256\n\n```text\n'"$(cat SHA256SUMS)"$'\n```'
           gh release create "$tag" --target "$GITHUB_SHA" --title 'ScriptLoom 1.0.0 · Build 61' --notes "$note" "${options[@]}" scriptloom.apk scriptloom-bootstrap.apk SHA256SUMS
-          gh release download "$tag" --dir downloaded --pattern '*.apk'
+      - name: Verify both public links without a GitHub session
+        run: |
+          set -euo pipefail
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/v1.0.0-build.61"
+          mkdir downloaded
+          for file in scriptloom.apk scriptloom-bootstrap.apk SHA256SUMS; do
+            curl --fail --location --silent --show-error --proto '=https' --retry 5 --retry-all-errors --max-time 90 \
+              "$url/$file" --output "downloaded/$file"
+          done
+          cmp SHA256SUMS downloaded/SHA256SUMS
           (cd downloaded && sha256sum --check ../SHA256SUMS)
+          cat SHA256SUMS

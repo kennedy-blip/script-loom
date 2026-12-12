@@ -15,6 +15,7 @@
 
   const size=bytes=>bytes>1_048_576?(bytes/1_048_576).toFixed(1)+' MiB':(bytes/1024).toFixed(1)+' KiB';
   const mini=bootstrap(parts);
+  const builds=`https://github.com/${repo}/actions?query=${encodeURIComponent('workflow:"Build and bundle APK" is:success')}`;
   const localURL=(nativeAndroid?releasePath:location.origin)+'/'+bootstrapName;
   let release=$state(null), checking=$state(false), full=$state(false), offline=$state(!navigator.onLine);
   let url=$derived(full?releaseURL:localURL), checksum=$derived(full?release?.sha256:parts.sha256);
@@ -69,7 +70,11 @@
         {#if !checking && !offline}<button class="accent" onclick={check}>Retry</button>{/if}
       </div>
       {#if !checking && !offline}
-        <a class="accent" href="https://github.com/{repo}/releases" rel="noreferrer" target="_blank">Check GitHub Releases</a>
+        <div class="stack">
+          <a class="accent" href="https://github.com/{repo}/releases" rel="noreferrer" target="_blank">Check GitHub Releases</a>
+          <a class="accent" href={builds} rel="noreferrer" target="_blank">Find a tested build in GitHub Actions</a>
+          <small>Sign in to GitHub, open a successful run and download Android-packages before it expires. Extract scriptloom.apk for the full studio. Export drafts before switching test builds.</small>
+        </div>
       {/if}
     {/if}
   {/if}
@@ -79,14 +84,18 @@
   </div>
   <textarea class="hash" readonly bind:this={hashBox} rows="2" aria-label="SHA-256 checksum" value={checksum} onfocus={e=>e.target.select()}></textarea>
 </div>
-<div class="box row scan">
-  <div class="qr"><QRCode value={url} label="Direct APK download QR code"/></div>
-  <div class="stack fill">
-    <h4>Scan with your phone</h4>
-    <small>Opens the {full?'native':'bootstrap'} APK download. The receiving phone needs a connection.</small>
-    <a class="accent" href={url} target="_blank" rel="noreferrer">{full?'scriptloom.apk':bootstrapName}</a>
+{#if !nativeAndroid || release}
+  <div class="box row scan">
+    <div class="qr"><QRCode value={url} label="Direct APK download QR code"/></div>
+    <div class="stack fill">
+      <h4>Scan with your phone</h4>
+      <small>Opens the {full?'native':'bootstrap'} APK download. The receiving phone needs a connection.</small>
+      <a class="accent" href={url} target="_blank" rel="noreferrer">{full?'scriptloom.apk':bootstrapName}</a>
+    </div>
   </div>
-</div>
+{:else}
+  <small>Save the starter on this phone to share it as a file. A public download link is needed to share by QR.</small>
+{/if}
 <small>Android 7.0 or later. Verify the checksum before opening the APK. Only install a package from a source you trust.</small>
 <style>
   .tile { display:grid;place-items:center; background:var(--accent-tint);color:var(--gold);border-radius:14px;width:46px;height:46px }

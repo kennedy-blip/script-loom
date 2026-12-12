@@ -2,11 +2,10 @@
   import { surface } from '$lib/gl.js';
   import { prefs, ui } from '$lib/studio.svelte.js';
   import shader from '../../shaders/projector-light.frag?raw';
+  const compact = navigator.hardwareConcurrency <= 4;
   let canvas;
   $effect(() => {
     if (!ui.ready || ui.mode==='prompt' || prefs.theme === 'eco' || prefs.theme === 'daylight' || ui.focus || ui.phone) return;
-    const compact = navigator.hardwareConcurrency <= 4;
-    canvas.classList.toggle('compact', compact);
     const scene = surface(canvas, shader, compact ? 192 : 720);
     if (!scene) return;
     const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -26,7 +25,7 @@
 
 <div class="environment" aria-hidden="true">
   <div class="photo"></div>
-  <canvas bind:this={canvas}></canvas>
+  <canvas class:compact bind:this={canvas}></canvas>
 </div>
 <svg class="defs" width="0" height="0" aria-hidden="true">
   <defs>
@@ -48,7 +47,7 @@
   .environment { overflow:hidden; background:var(--room); isolation:isolate }
   .photo { background: url('../../assets/studio.webp') left bottom / 100% 100% no-repeat; width:113%; top:8%; height:92%; opacity:.83; mask-image:linear-gradient(transparent,black 17%) }
   canvas { opacity:.68 }
-  canvas:global(.compact) { inset:35.5% 0 auto auto; width:40%; height:40%; mask-image:radial-gradient(ellipse closest-side, black 66%, transparent) }
+  canvas.compact { inset:35.5% 0 auto auto; width:40%; height:40%; mask-image:radial-gradient(ellipse closest-side, black 66%, transparent) }
   .texture { opacity:.035; z-index:1 }
   :global([data-theme=cinema]) .environment { filter:sepia(1) saturate(2.5) hue-rotate(-25deg) }
   :global([data-theme=daylight]) .photo { opacity:.12; filter:grayscale(1) }
