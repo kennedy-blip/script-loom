@@ -4,7 +4,7 @@
   import shader from '../../shaders/projector-light.frag?raw';
   let canvas;
   $effect(() => {
-    if (prefs.theme === 'eco' || prefs.theme === 'daylight' || ui.focus || ui.phone) return;
+    if (!ui.ready || prefs.theme === 'eco' || prefs.theme === 'daylight' || ui.focus || ui.phone) return;
     const compact = navigator.hardwareConcurrency <= 4;
     canvas.classList.toggle('compact', compact);
     const scene = surface(canvas, shader, compact ? 192 : 720);
@@ -54,4 +54,5 @@
   :global([data-theme=daylight]) .photo { opacity:.12; filter:grayscale(1) }
   :global([data-theme=eco]) .photo { display:none }
   @container (max-width: 950px) { .photo { opacity:.35 } }
+  @media (max-width:620px) { .photo { background-image:url('../../assets/studio-pocket.webp') } }
 </style>

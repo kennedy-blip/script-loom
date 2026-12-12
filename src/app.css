@@ -91,3 +91,6 @@ progress { appearance:none; border:0; background:var(--hover); overflow:hidden; 
 progress::-webkit-progress-bar { background:var(--hover) }
 progress::-webkit-progress-value { background:var(--accent) }
 progress::-moz-progress-bar { background:var(--accent) }
+/* Native phone controls keep their platform metrics. Only the screenplay
+   needs to load the exact 10 cpi face on a narrow connection. */
+@media (max-width:620px) { :root { font-family:system-ui,sans-serif } }

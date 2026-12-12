@@ -34,7 +34,7 @@ export default defineConfig({
     }
   }],
   resolve: { alias: { $lib: fileURLToPath(new URL('./src/lib', import.meta.url)) } },
-  optimizeDeps: { include: ['@bjorn3/browser_wasi_shim'] },
+  optimizeDeps: { include: ['@bjorn3/browser_wasi_shim','@lucide/svelte/icons/copy','@lucide/svelte/icons/scan-line','jsqr','qrcode-generator'] },
   server: host,
   preview: host,
   build: { target: 'es2022' },

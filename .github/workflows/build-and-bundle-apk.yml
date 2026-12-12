@@ -70,8 +70,18 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci && npm test && npm run build
-      - run: npx playwright install --with-deps chromium --only-shell
-      - run: npm run test:browser
+      - name: Use the hosted runner's Chrome
+        run: |
+          browser=$(command -v google-chrome || command -v google-chrome-stable)
+          "$browser" --version
+          echo "CHROMIUM_PATH=$browser" >> "$GITHUB_ENV"
+      - name: Exercise Chromium online and disconnected
+        run: |
+          set -o pipefail
+          if ! npm run test:browser 2>&1 | tee "$RUNNER_TEMP/browser.log"; then
+            grep -E 'Error:|Timeout|[0-9] failed|\.spec\.js:' "$RUNNER_TEMP/browser.log" | tail -18 | while read -r line; do echo "::error title=Browser::${line:0:300}"; done
+            exit 1
+          fi
   publish:
     if: >-
       (github.event_name == 'workflow_dispatch' && inputs.publish) ||
