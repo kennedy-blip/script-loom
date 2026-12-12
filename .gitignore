@@ -19,3 +19,5 @@ local.properties
 *.keystore
 *.aab
 *.apk
+playwright-report/
+test-results/

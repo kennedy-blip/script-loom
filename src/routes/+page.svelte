@@ -24,13 +24,14 @@
   import BeatBoard from '$lib/components/BeatBoard.svelte';
   import RevisionManager from '$lib/components/RevisionManager.svelte';
   import TableReadStudio from '$lib/components/TableReadStudio.svelte';
+  import { sync, syncState } from '$lib/db/connections.svelte.js';
   let intro = $state(!matchMedia('(prefers-reduced-motion: reduce)').matches);
   let frame;
   onMount(() => {
-    project.boot().then(checkPower);
+    project.boot().then(()=>{checkPower();sync.start().catch(()=>{});});
     document.addEventListener('visibilitychange',checkPower);
     const timer = setTimeout(()=> intro=false,1500);
-    return () => {clearTimeout(timer);document.removeEventListener('visibilitychange',checkPower);};
+    return () => {sync.stop();clearTimeout(timer);document.removeEventListener('visibilitychange',checkPower);};
   });
   $effect(()=>{ if (ui.ready) savePreferences($state.snapshot(prefs)); });
   function keydown(e) {
@@ -49,7 +50,7 @@
     frame.style.setProperty('--light-y', e.clientY / window.innerHeight * 100 + '%');
   }
 </script>
-<svelte:window onkeydown={keydown} onpointermove={pointer}/>
+<svelte:window onpagehide={project.checkpoint} onkeydown={keydown} onpointermove={pointer}/>
 <div class="frame" bind:this={frame} data-theme={prefs.theme} class:phone={ui.phone}>
   <Projection/>
   <main class:pushed={!!ui.drawer} inert={!!ui.drawer}>
@@ -72,7 +73,7 @@
         {:else if ui.drawer==='help'}<Shortcuts/>
         {:else if ui.drawer==='rig'}<RigSettings/>
         {:else if ui.drawer==='permissions'}<GatekeeperModal/>
-        {:else if ui.drawer==='inspector' && prefs.tier==='Admin'}<AdminInspector {speech} pages={project.plan.pages}/>{/if}
+        {:else if ui.drawer==='inspector' && prefs.tier==='Admin'}<AdminInspector queue={syncState.queue} {speech} pages={project.plan.pages}/>{/if}
       </Drawer>
     {/key}
   {/if}

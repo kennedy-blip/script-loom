@@ -1,4 +1,5 @@
 <script>
+  import DeviceSync from './DeviceSync.svelte';
   import { onMount } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
   import Trash from '@lucide/svelte/icons/trash-2';
@@ -64,6 +65,7 @@
     {/each}
     {#if !list.some(s=>s.sample)}<button class="btn" onclick={()=>project.sample()}>Restore sample excerpt</button>{/if}
   </div>
+  <DeviceSync/>
 {:else}
   <div class="stack">
     <h3>{project.record.title}</h3>

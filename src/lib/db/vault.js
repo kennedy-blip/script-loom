@@ -24,13 +24,13 @@ const read = request => new Promise((resolve, reject) => {
   request.onsuccess = () => resolve(request.result);
   request.onerror = () => reject(request.error);
 });
-async function write(tables, run) {
+async function write(tables, run, defer = false) {
   const db = await openVault();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(tables, 'readwrite');
+    const tx = db.transaction(tables, 'readwrite', { durability:'relaxed' });
     tx.oncomplete = () => resolve();
     tx.onabort = () => reject(tx.error);
-    try { run(table => tx.objectStore(table)); }
+    try { run(table => tx.objectStore(table)); if (!defer) tx.commit?.(); }
     catch (error) { tx.abort(); reject(error); }
   });
 }
@@ -75,5 +75,5 @@ export function remove(id) {
       const keys = tableStore.index('scriptId').getAllKeys(id);
       keys.onsuccess = () => { for (const key of keys.result) tableStore.delete(key); };
     }
-  });
+  }, true);
 }

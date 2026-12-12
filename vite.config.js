@@ -2,10 +2,13 @@ import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
+import { serve } from './api/sync.js';
 import { scan } from './scripts/guard.js';
 
 const host = { host: '0.0.0.0', allowedHosts: ['.e2b.app'] };
 function parity(server) {
+  const packets = new Map();
+  server.middlewares.use('/api/sync',(req,res)=>serve(req,res,packets));
   server.middlewares.use('/api/parity', (_, res) => {
     execFile(process.env.PYTHON || 'python3', ['-m', 'python_script.parity'], { timeout: 5000 }, (error, stdout) => {
       res.setHeader('Content-Type', 'application/json');

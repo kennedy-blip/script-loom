@@ -39,6 +39,7 @@ class Project {
   future = $state.raw([]);
   version = 0;
   #pending = 0;
+  #committed = 0;
   #worker;
   #storage = true;
   #backup = new Map();
@@ -49,16 +50,28 @@ class Project {
   get id() { return this.record.id; }
   get activeRevision() { return this.revisions.find(r=>r.color===this.record.color); }
 
+  // pagehide can abort pending IndexedDB transactions (e.g. a hard reload
+  // during a paste). Only journal the latest uncommitted edit in this tab.
+  checkpoint = () => {
+    if (this.#committed===this.#pending || !ui.ready) return;
+    try { sessionStorage.setItem('loom.pending', JSON.stringify(this.snapshot())); }
+    catch { /* IndexedDB is the primary copy */ }
+  };
   async boot() {
-    let data;
+    let data, recover;
+    try {
+      recover=JSON.parse(sessionStorage.getItem('loom.pending'));
+      sessionStorage.removeItem('loom.pending');
+    } catch { /* storage disabled */ }
     try {
       const settings = await vault.setting('preferences');
       if (settings) Object.assign(prefs, settings);
       const list = await vault.library();
-      const previous = list.find(r=>r.id===prefs.lastId) ?? list[0];
+      const previous = list.find(r=>r.id===(recover?.id||prefs.lastId)) ?? list[0];
       if (previous) data = await vault.load(previous.id);
     } catch { this.#storage = false; storageError(); }
-    this.activate(data || example(), !data);
+    if (recover && (data?.id!==recover.id || recover.modified>=data.modified)) this.activate(recover);
+    else this.activate(data || example(), !data);
     ui.ready = true;
   }
   activate(data, save = true) {
@@ -72,7 +85,7 @@ class Project {
     this.#order = null;
     this.suggested = null;
     stamp(record.clock);
-    this.#index(analyze(record.raw), save);
+    this.#index(analyze(record.raw), true);
     this.cursor = this.scenes[0] ? this.scenes[0].start + this.plan.source[this.scenes[0].line].length : 0;
     ui.page = 1;
     prefs.lastId = record.id;
@@ -86,7 +99,13 @@ class Project {
     this.activate(data, false);
     changeMode('write');
   }
+  receive(snapshot) {
+    const pos=this.cursor;
+    this.activate(snapshot,false);
+    this.seek(Math.min(this.raw.length,pos),false);
+  }
   async remove(id) {
+    this.#notify(id,true);
     if (this.#storage) await vault.remove(id);
     this.#backup.delete(id);
     if (id === this.id) {
@@ -110,7 +129,7 @@ class Project {
     if (!this.#storage) return;
     const seq = ++this.#pending;
     vault.save(this.record, delta).then(()=>{
-      if (seq === this.#pending) ui.saved = 'Saved locally';
+      if (seq === this.#pending) { this.#committed=seq; ui.saved = 'Saved locally'; }
     }).catch(storageError);
     this.#notify(this.id);
   }
