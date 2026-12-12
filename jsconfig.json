@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "target": "ESNext", "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
+    "baseUrl": ".",
+    "paths": { "$lib/*": ["src/lib/*"] }
+  },
+  "include": ["src/**/*", "tests/**/*.js", "scripts/**/*.js", "*.js"],
+  "exclude": ["node_modules", "dist", "android"]
+}

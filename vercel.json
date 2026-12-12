@@ -1,0 +1,8 @@
+{
+  "framework": "vite",
+  "functions": { "api/scriptloom.py": { "includeFiles": "python_script/**" } },
+  "rewrites": [
+    { "source": "/api/parity", "destination": "/api/scriptloom?endpoint=parity" },
+    { "source": "/api/share", "destination": "/api/scriptloom?endpoint=share" }
+  ]
+}
