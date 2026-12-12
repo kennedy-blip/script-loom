@@ -5,8 +5,16 @@
   font-size:14px; font-weight:450; line-height:1.45;
 }
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent }
-body,#app { width:100%; height:100dvh; overflow:hidden; overscroll-behavior:none }
-#app { display:grid; place-items:center; background:radial-gradient(circle at center,#2a2929,#0c0e12 78%) }
+body,#app { width:100%; overflow:hidden; overscroll-behavior:none }
+body { height:100dvh; display:grid; grid-template-rows:auto minmax(0,1fr) }
+#app { grid-row:2; position:relative; display:grid; grid-template-rows:minmax(0,1fr); place-items:center; background:radial-gradient(circle at center,#2a2929,#0c0e12 78%) }
+/* Home Beacon appends its notice to body. Give it a row instead of covering
+   the studio controls; the row collapses on dismissal or offline. */
+body > .hb-notice {
+  grid-row:1; justify-self:center; position:relative; inset:auto; transform:none;
+  margin-top:env(safe-area-inset-top,0px); max-height:30dvh; overflow:auto; overflow-wrap:anywhere;
+}
+body > .hb-notice.hb-popup { margin-block:calc(env(safe-area-inset-top,0px) + 10px) 10px }
 .frame {
   --room:#0c0e12; --bar:rgba(16,17,20,.94); --panel:rgba(26,27,30,.95); --glass:rgba(29,30,33,.79);
   --hover:rgba(255,255,255,.085); --control:rgba(255,255,255,.05); --border:rgba(255,255,255,.12);
@@ -32,7 +40,7 @@ body,#app { width:100%; height:100dvh; overflow:hidden; overscroll-behavior:none
   --hover:#fe620d19; --control:#fc7f2910; --positive:#ff9d00;
 }
 .frame[data-theme=eco] { --blur:none; --room:#161c1e; --bar:#101517; --glass:#202729; --panel:#171f21; --glint:transparent; --accent:#92d5bf; --gold:#93dfc5; --paper:#f2f5f4; --on-accent:#0a271f; --shadow:none }
-.frame.phone { width:min(406px, 100vw); height:min(852px,95dvh); border:8px solid #222327; outline:2px solid #606066; box-shadow:0 36px 100px #000a; border-radius:48px; --safe-top:16px; --safe-bottom:10px }
+.frame.phone { width:min(406px, 100vw); height:min(852px,95%); border:8px solid #222327; outline:2px solid #606066; box-shadow:0 36px 100px #000a; border-radius:48px; --safe-top:16px; --safe-bottom:10px }
 .frame.phone:after { content:''; position:absolute; top:5px; left:50%; transform:translateX(-50%); width:70px; height:9px; background:#030305; border-radius:18px; z-index:20; pointer-events:none }
 ::selection { background:var(--selection) }
 button, input, select, textarea { font:inherit; letter-spacing:inherit; color:inherit; accent-color:var(--accent) }

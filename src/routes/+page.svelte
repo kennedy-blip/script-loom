@@ -67,6 +67,6 @@
   main.pushed { transform:scale(.94); border-radius:28px; filter:blur(8px) }
   [data-theme=eco] main.pushed { filter:none }
   .toast { z-index:22; position:absolute; left:50%; bottom:calc(68px + var(--safe-bottom)); translate:-50% 0; padding:12px 20px; text-align:center; border-radius:16px; background-color:var(--panel); font-size:13px; width:max-content; max-width:90%; pointer-events:none }
-  .exit { position:fixed; top:24px; right:24px; background:#22252a; color:#fafafa; border-color:#ffffff27 }
+  .exit { position:absolute; top:24px; right:24px; background:#22252a; color:#fafafa; border-color:#ffffff27 }
   @media (max-width:810px){ .exit { display:none } }
 </style>
