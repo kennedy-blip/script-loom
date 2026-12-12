@@ -1,3 +1,4 @@
+import { revisionMarks } from '../editor/revisions.js';
 // Uncompressed PDF 1.4. Courier's 600-unit advance at 12 pt = 7.2 pt, so
 // the compiler can consume decichar-inch coordinates without re-wrapping.
 const ansi = '€\u0000‚ƒ„…†‡ˆ‰Š‹Œ\u0000Ž\u0000\u0000‘’“”•–—˜™š›œ\u0000žŸ';
@@ -24,7 +25,7 @@ export function compilePDF(doc, pages, tokens = []) {
   const streams = doc.includeTitle ? [titlePage(doc)] : [];
   let heading = '';
   const revision = doc.color==='White' ? null : doc.revisions?.find(r=>r.color===doc.color);
-  const original = revision?.raw.split('\n'), current = doc.raw?.split('\n');
+  const marks = revision ? revisionMarks(revision.raw.split('\n'),doc.raw.split('\n')) : null;
   for (const page of pages) {
     let body = draw(`${page.number}.`, 73, 750);
     if (heading && page.lines[0]?.type!=='scene_heading') body+=draw(heading.slice(0,55), 15, 750);
@@ -40,7 +41,7 @@ export function compilePDF(doc, pages, tokens = []) {
       }
       const face=line.type==='scene_heading'||t?.text?.startsWith('**') ? 2 : t?.text?.startsWith('*')?3:1;
       body+=draw(text,line.col,y,face);
-      if (revision && t && original[t.line]!==current[t.line]) body+=draw('*',78,y);
+      if (revision && t && marks.has(t.line)) body+=draw('*',78,y);
     }
     streams.push(body);
   }

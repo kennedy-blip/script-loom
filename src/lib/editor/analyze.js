@@ -11,6 +11,10 @@ export function analyze(raw, pending) {
     const next = tokens.findIndex(t => t.line >= pending.line);
     tokens.splice(next < 0 ? tokens.length : next, 0, { ...pending, text: '', blank: true });
   }
+  if (pending?.type==='parenthetical') {
+    const token=tokens.find(t=>t.line===pending.line);
+    if (token?.type==='action' && token.text.startsWith('(')) token.type='parenthetical';
+  }
   if (!tokens.length) tokens.push({ type: 'scene_heading', text: '', line: 0, blank: true });
   const pages = paginate(tokens);
   const pageFor = new Map();

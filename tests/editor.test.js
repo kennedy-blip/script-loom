@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { analyze } from '../src/lib/editor/analyze.js';
+import { changeElement, rowsFor, advance, pocketRows } from '../src/lib/editor/writing.js';
+import { revisionMarks } from '../src/lib/editor/revisions.js';
+import { compilePDF } from '../src/lib/engines/pdfCompiler.js';
+
+test('Keyboard entry routes a new cue into dialogue with a printable caret target',()=>{
+  const [cue,pos]=changeElement('INT. ROOM\n\n',11,'character');
+  const [raw,next,slot]=advance(cue+'FRAN',pos+4,pos+4,'character',false);
+  const plan=analyze(raw,slot);
+  const row=rowsFor(plan.pages[0],plan).at(-1);
+  assert.equal(row.type,'dialogue');assert.equal(row.start,next);assert.equal(row.col,25);
+});
+test('Mobile reflow preserves each visible source word and revision marks anchor to unchanged text',()=>{
+  const l='The quick brown fox jumps over the lazy dog. '.repeat(6).trim();
+  const p=analyze(l);const {rows}=pocketRows(rowsFor(p.pages[0],p));
+  assert.ok(rows.every(row=>row.text.length<=42));
+  assert.equal(rows.map(row=>row.text).join(' '),l);
+  assert.deepEqual([...revisionMarks(['a','b','c'],['a','new','b','c'])],[1]);
+});
+test('PDF has letter media boxes, built-in Courier, one object offset per xref entry and no markup',()=>{
+  const doc={title:'Story',author:'Ada',raw:'EXT. ROOF - DAY\n\nHe **jumps**.',includeTitle:true,color:'White'};
+  const plan=analyze(doc.raw);
+  const pdf=new TextDecoder().decode(compilePDF(doc,plan.pages,plan.tokens));
+  assert.match(pdf,/^%PDF-1\.4/);assert.match(pdf,/\/MediaBox \[0 0 612 792\]/);assert.match(pdf,/\/BaseFont \/Courier/);
+  assert.match(pdf,/\/Count 2/);
+  const offset=Number(pdf.match(/startxref\n(\d+)/)[1]);assert.equal(pdf.slice(offset,offset+4),'xref');
+  pdf.slice(offset).split('trailer')[0].trim().split('\n').slice(3).forEach((entry,i)=>{
+    const at=Number(entry.slice(0,10));assert.ok(pdf.slice(at).startsWith(`${i+1} 0 obj`));
+  });
+});

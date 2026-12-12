@@ -150,7 +150,7 @@ class Project {
       if (prev) available.delete(prev.id);
       const row = { ...s, id:prev?.id ?? uuid(), scriptId, beat:prev?.beat ?? '',
         synopsis:s.synopsis || prev?.synopsis || '', clock:prev?.clock };
-      if (!prev || row.chunk !== prev.chunk || row.order !== prev.order) row.clock = stamp();
+      if (!prev || this.record.deleted.some(d=>d.id===row.id) || row.chunk !== prev.chunk || row.order !== prev.order) row.clock = stamp();
       return row;
     });
     const byName = new Map(cast.map(c => [c.name,c]));
@@ -159,7 +159,8 @@ class Project {
       return { voice:'', pitch:[1,.88,1.14,.96][i%4], rate:1, pan:i%2===0 ? -.28 : .28,
         ...prev, ...ch, scriptId, id:prev?.id ?? uuid() };
     });
-    const deleted = this.record.deleted.concat([...available.keys()].map(id=>({ id, deleted:true, clock:stamp() })));
+    const liveIds=new Set(scenes.map(s=>s.id));
+    const deleted = this.record.deleted.filter(row=>!liveIds.has(row.id)).concat([...available.keys()].map(id=>({ id, deleted:true, clock:stamp() })));
     this.plan = result;
     this.scenes = scenes;
     this.characters = characters;

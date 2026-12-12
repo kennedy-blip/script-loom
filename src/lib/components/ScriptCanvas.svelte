@@ -4,6 +4,7 @@
   import { project as doc } from '$lib/editor/project.svelte.js';
   import { ui, prefs, notice } from '$lib/studio.svelte.js';
   import { advance, changeElement, column, cycle, decorate, findRow, pocketRows, rowsFor, sourceRange } from '$lib/editor/writing.js';
+  import { revisionMarks } from '$lib/editor/revisions.js';
   import PageView from './PageView.svelte';
   import ElementBar from './ElementBar.svelte';
   import StatusBar from './StatusBar.svelte';
@@ -37,7 +38,7 @@
   let changed=$derived.by(()=>{
     if (!revision) return new Set();
     const lines=revision.raw.split('\n');
-    return new Set(plan.source.map((s,i)=>s===lines[i]?null:i).filter(i=>i!=null));
+    return revisionMarks(lines,plan.source);
   });
 
   function refocus(force = true) {
@@ -89,16 +90,17 @@
     doc.edit(raw,pos,pending);
     position(pos);
   }
-  function readInput() {
+  function readInput(event) {
     let raw=input.value, pos=input.selectionEnd;
-    if (prefs.preset==='Guided Scribe' || type==='character') {
+    if (!event.isComposing && event.inputType==='insertText' && (prefs.preset==='Guided Scribe' || type==='character')) {
       const l=sourceRange(raw,pos);
       if (type==='character' || (prefs.preset==='Guided Scribe' && (type==='scene_heading'||/^(?:int|ext)\./i.test(l.text)))) {
         raw=raw.slice(0,l.start)+l.text.toUpperCase()+raw.slice(l.end);
       }
     }
     const l = sourceRange(raw,pos);
-    const pending = !l.text.trim() ? {type: l.start?'action':'scene_heading',line:l.line}:null;
+    const pending = !l.text.trim() ? {type: l.start?'action':'scene_heading',line:l.line}:
+      type==='parenthetical' && l.text.startsWith('(') ? {type,line:l.line}:null;
     update(raw,pos,pending);
   }
   function select(key) {
@@ -152,7 +154,12 @@
       select(cycle[(Math.max(i,0)+(e.shiftKey?-1:1)+cycle.length)%cycle.length]);
     } else if (key==='enter') {
       e.preventDefault();
-      update(...advance(doc.raw,start,end,type,e.shiftKey));
+      const source=sourceRange(doc.raw,cursor);
+      const caps=type==='action' && !e.shiftKey && /^[A-Z][A-Z0-9 .'-]*(?:\([^)]+\))?\s*\^?$/.test(source.text) && !source.text.endsWith('.');
+      if (caps && start===end && cursor===source.end) {
+        const raw=doc.raw.slice(0,source.start)+'@'+doc.raw.slice(source.start);
+        update(...advance(raw,start+1,end+1,'character',false));
+      } else update(...advance(doc.raw,start,end,type,e.shiftKey));
     } else if (!mod&&!e.altKey&&['arrowleft','arrowright','arrowup','arrowdown','home','end'].includes(key)) {
       e.preventDefault();move(e);
     } else if (key==='backspace' && start===end && cursor===active?.start && doc.raw.slice(cursor-2,cursor)==='\n\n') {

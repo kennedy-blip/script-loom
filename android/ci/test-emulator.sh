@@ -29,6 +29,8 @@ for attempt in $(seq 1 120); do
   if [[ $(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r') == 1 ]]; then break; fi
   sleep 2
 done
+adb shell wm size 720x1280
+adb shell wm density 300
 adb shell input keyevent 82
 adb shell svc wifi disable
 adb shell svc data disable
@@ -37,6 +39,6 @@ adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
 if ! ci/gradle.sh :app:connectedReleaseAndroidTest; then
   adb logcat -d -s AndroidRuntime Capacitor Capacitor/Console TestRunner chromium | tail -160
-  adb logcat -d -s AndroidRuntime Capacitor/Console TestRunner | grep -E 'Error|Exception|failed' | tail -10 | while read -r line; do echo "::error title=Device test::${line:0:360}"; done
+  adb logcat -d -s StudioTest chromium:E AndroidRuntime Capacitor/Console TestRunner | grep -E 'StudioTest|Error|Exception|failed|chromium|Capacitor/Console|StudioInstrumentedTest.kt:' | tail -25 | while read -r line; do echo "::error title=Device test::${line:0:360}"; done
   exit 1
 fi

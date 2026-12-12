@@ -170,8 +170,10 @@
   function stageMode() {
     ui.focus=!ui.focus;
     if (ui.focus && !ui.phone) stage.closest('.frame').requestFullscreen?.().catch(()=>{});
-    if (!ui.focus && document.fullscreenElement) document.exitFullscreen().catch(()=>{});
   }
+  $effect(()=>{
+    if (!ui.focus && document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  });
   onMount(()=>{
     run.set(1);
     measure();

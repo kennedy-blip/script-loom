@@ -1,6 +1,7 @@
 package com.scriptloom.app
 
 import android.os.SystemClock
+import android.util.Log
 import android.view.KeyEvent
 import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import androidx.test.core.app.ActivityScenario
@@ -19,12 +20,13 @@ class StudioInstrumentedTest {
         app.onActivity { activity ->
             activity.bridge.webView.evaluateJavascript(code) { answer = it; latch.countDown() }
         }
-        assertTrue("WebView callback timed out", latch.await(5, TimeUnit.SECONDS))
+        assertTrue("WebView callback timed out: ${code.trim().take(68)}", latch.await(30, TimeUnit.SECONDS))
         return answer
     }
 
     private fun eventually(label: String, predicate: () -> Boolean) {
-        val timeout = SystemClock.elapsedRealtime() + 45000
+        Log.i("StudioTest", "Waiting for $label")
+        val timeout = SystemClock.elapsedRealtime() + 60000
         while (SystemClock.elapsedRealtime() < timeout) {
             if (predicate()) return
             SystemClock.sleep(125)
@@ -36,6 +38,17 @@ class StudioInstrumentedTest {
     fun writeOfflineAndControlPrompter() {
         val app = ActivityScenario.launch(MainActivity::class.java)
         try {
+            // Do not queue evaluateJavascript on the about:blank renderer:
+            // navigation discards its callback during a cold WebView start.
+            eventually("initial navigation") {
+                var ready = false
+                app.onActivity { activity ->
+                    val web = activity.bridge.webView
+                    ready = web.url?.startsWith("https://") == true && web.progress == 100
+                }
+                ready
+            }
+            Log.i("StudioTest", js(app, "navigator.userAgent"))
             eventually("bundled editor") { js(app, "!!document.querySelector('.capture')") == "true" }
             js(app, """(() => {
                 const field = document.querySelector('.capture');

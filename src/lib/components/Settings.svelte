@@ -1,5 +1,5 @@
 <script>
-  import { ui, prefs, themes, panels, openPanel } from '$lib/studio.svelte.js';
+  import { prefs, themes, panels, openPanel, changeMode } from '$lib/studio.svelte.js';
   import Check from '@lucide/svelte/icons/check';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Keyboard from '@lucide/svelte/icons/keyboard';
@@ -23,7 +23,7 @@
 <div class="stack">
   <div class="label">Assist preset</div>
   {#each [['Guided Scribe','Writing hints, autocomplete and capitalization.'],['Studio Pro','Quiet autosave and smart Tab / Enter workflow.'],['Live Stage','Full-screen prompter with a wake lock request.']] as [preset,detail]}
-    <button class="box between" class:selected={prefs.preset===preset} onclick={()=>prefs.preset=preset}>
+    <button class="box between" class:selected={prefs.preset===preset} onclick={()=>{ prefs.preset=preset; if (preset==='Live Stage') changeMode('prompt'); }}>
       <span>{preset}<small>{detail}</small></span>
       {#if prefs.preset===preset}<Check size={18}/>{/if}
     </button>
