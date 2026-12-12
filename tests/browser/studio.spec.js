@@ -6,6 +6,35 @@ async function open(page) {
   await expect(page.locator('.paper').first()).toBeVisible();
 }
 
+test('Home Beacon leaves the toolbar usable and returns the space on dismissal',async({page})=>{
+  // Exercise an active notice even when the live feed is empty or offline.
+  await page.route('https://home-beacon.vercel.app/home-beacon.js',route=>route.fulfill({
+    contentType:'application/javascript',body:`{
+      const style=document.createElement('style');
+      style.textContent='.hb-notice{position:fixed;top:0;left:0;width:100%;height:76px;z-index:2147483646}';
+      document.head.append(style);
+      const notice=document.createElement('aside');
+      notice.className='hb-notice hb-banner';
+      const close=document.createElement('button');
+      close.textContent='Dismiss announcement';
+      close.onclick=()=>notice.remove();
+      notice.append(close);
+      document.body.append(notice);
+    }`
+  }));
+  await open(page);
+  const close=page.getByRole('button',{name:'Dismiss announcement'});
+  await expect(close).toBeVisible();
+  await page.getByTitle('Prompt · Teleprompter').click();
+  await expect(page.locator('.roll.ready')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({width:390,height:844});
+  await page.getByTitle('Menu',{exact:true}).click();
+  await expect(page.getByRole('button',{name:'New screenplay'})).toBeVisible();
+  await close.click();
+  await expect(page.locator('.frame')).toHaveCSS('height','844px');
+});
+
 test('themes, phone frame, access tiers and live two-runtime audit',async({page})=>{
   await open(page);
   for (const [theme,label] of Object.entries({daylight:'Daylight Frost',cinema:'Cinema Amber',eco:'Eco-Glass',obsidian:'Dark Obsidian'})) {
