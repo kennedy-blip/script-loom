@@ -30,3 +30,13 @@ test('PDF has letter media boxes, built-in Courier, one object offset per xref e
     const at=Number(entry.slice(0,10));assert.ok(pdf.slice(at).startsWith(`${i+1} 0 obj`));
   });
 });
+
+test('Only adjacent speeches can be paired; removing the caret is lossless',async()=>{
+  const {dialoguePairs,pairSpeech}=await import('../src/lib/editor/writing.js');
+  const raw='ANN\nWait.\n\nJACK\nGo.\n\nA car leaves.\n\nKIM\nWhere?';
+  const plan=analyze(raw);
+  assert.deepEqual(dialoguePairs(plan).map(c=>c.partner),[null,0,null]);
+  const paired=analyze(pairSpeech(plan,3)[0]);
+  assert.equal(dialoguePairs(paired)[1].paired,true);
+  assert.equal(pairSpeech(paired,3)[0],raw);
+});

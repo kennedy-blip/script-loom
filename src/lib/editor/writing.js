@@ -155,3 +155,24 @@ export function pocketRows(rows) {
   }
   return {rows:result, extra};
 }
+
+// Pair only adjacent speeches. A cut, scene change or intervening action
+// separates the two and cannot be expressed by Fountain's caret suffix.
+export function dialoguePairs(plan) {
+  const list=[];
+  let previous;
+  for (const t of plan.tokens) {
+    if (['dialogue','parenthetical','note','dual_dialogue_begin','dual_dialogue_end'].includes(t.type)) continue;
+    if (t.type!=='character') { previous=undefined; continue; }
+    const withPrevious=previous && (!t.dual && !previous.dual || t.dual==='right' && previous.dual==='left');
+    list.push({line:t.line,name:t.text,partner:withPrevious?previous.line:null,paired:t.dual==='right'});
+    previous=t;
+  }
+  return list;
+}
+export function pairSpeech(plan, line) {
+  const t=plan.source[line];
+  const src=plan.source.slice();
+  src[line]=t.endsWith('^')?t.replace(/\s*\^$/,''):t+' ^';
+  return [src.join('\n'),plan.starts[line]+src[line].length];
+}

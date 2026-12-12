@@ -1,6 +1,8 @@
 package com.scriptloom.app.plugins
 
 import android.app.Activity
+import android.app.NotificationManager
+import android.provider.Settings
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -20,6 +22,48 @@ import com.getcapacitor.annotation.CapacitorPlugin
 @CapacitorPlugin(name = "LoomPrompter")
 class LoomPrompterPlugin : Plugin() {
     private var enabled = false
+    private var quietRequested = false
+    private var changedFilter = false
+    private val manager get() = context.getSystemService(NotificationManager::class.java)
+
+    // Do not override an existing DND policy or a user's mid-take changes.
+    private fun quiet(enable: Boolean) {
+        try {
+            if (!manager.isNotificationPolicyAccessGranted) return
+            val current = manager.currentInterruptionFilter
+            if (enable && current == NotificationManager.INTERRUPTION_FILTER_ALL) {
+                manager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALARMS)
+                changedFilter = true
+            } else if (!enable && changedFilter) {
+                if (current == NotificationManager.INTERRUPTION_FILTER_ALARMS) {
+                    manager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+                }
+                changedFilter = false
+            }
+        } catch (_: SecurityException) { changedFilter = false }
+    }
+
+    @PluginMethod
+    fun stage(call: PluginCall) {
+        activity.runOnUiThread {
+            quietRequested = call.getBoolean("quiet") == true
+            quiet(quietRequested && enabled)
+            call.resolve()
+        }
+    }
+
+    @PluginMethod
+    fun policySettings(call: PluginCall) {
+        try {
+            activity.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+            call.resolve()
+        } catch (error: Exception) {
+            call.reject("Open Do Not Disturb in Android Settings.", error)
+        }
+    }
+
+    override fun handleOnPause() { quiet(false) }
+    override fun handleOnResume() { if (enabled && quietRequested) quiet(true) }
 
     @PluginMethod
     fun environment(call: PluginCall) {
@@ -27,6 +71,7 @@ class LoomPrompterPlugin : Plugin() {
         call.resolve(JSObject().apply {
             put("sdk", Build.VERSION.SDK_INT)
             put("batterySaver", power.isPowerSaveMode)
+            put("policy", manager.isNotificationPolicyAccessGranted)
         })
     }
 
@@ -37,8 +82,11 @@ class LoomPrompterPlugin : Plugin() {
             enabled = start
             if (start) {
                 activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                if (quietRequested) quiet(true)
             } else {
                 activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                quietRequested = false
+                quiet(false)
                 transform(false, false, "auto")
             }
             call.resolve()
@@ -113,6 +161,7 @@ class LoomPrompterPlugin : Plugin() {
 
     override fun handleOnDestroy() {
         enabled = false
+        quiet(false)
         activity.runOnUiThread { activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
 }

@@ -4,7 +4,8 @@
   import Mic from '@lucide/svelte/icons/mic';
   import { prefs, openPanel, ui, changeMode } from '$lib/studio.svelte.js';
   import { session,toggleVoice } from '$lib/devices.svelte.js';
-  import { nativeAndroid } from '$lib/native.js';
+  import { notice } from '$lib/studio.svelte.js';
+  import { nativeAndroid, LoomPrompter } from '$lib/native.js';
   let mapping=$state('');
   function capture(e) {
     if(!mapping || e.key==='Escape' || ['Shift','Control','Alt','Meta'].includes(e.key)) return;
@@ -49,8 +50,16 @@
       {#each ['auto','portrait','landscape','reverse'] as name}<option>{name}</option>{/each}
     </select></label>
     <label class="row"><input type="checkbox" bind:checked={prefs.hardwareFlip}/>Use hardware inversion in full screen</label>
+    <div class="box stack">
+      <label class="row"><input type="checkbox" bind:checked={prefs.quietStage} disabled={!session.policy}/>Do Not Disturb in Live Stage</label>
+      <small>Optional. Silence notifications and calls except alarms while the full-screen prompter is in front. Your existing Do Not Disturb mode takes priority.</small>
+      {#if !session.policy}
+        <button class="btn" onclick={()=>LoomPrompter.policySettings().catch(e=>notice(e.message))}>Review Android access</button>
+      {/if}
+    </div>
+  {:else}
+    <small>Browsers can’t silence system alerts. For uninterrupted takes, enable Do Not Disturb on your device.</small>
   {/if}
-  <small>For uninterrupted takes, enable Do Not Disturb on your device.</small>
 </div>
 <button class="primary" onclick={()=>ui.mode==='prompt'?openPanel():changeMode('prompt')}>{ui.mode==='prompt'?'Done':'Launch prompter'}</button>
 <style>

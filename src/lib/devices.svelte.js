@@ -6,7 +6,7 @@ export const devices=$state({
   microphone:'RESTRICTED', recognition:'RESTRICTED', gamepad:'NO DEVICE', wake:'RESTRICTED',
   volume:'RESTRICTED', camera:'RESTRICTED', storage:'RESTRICTED'
 });
-export const session=$state({ mode:'manual', warning:'', voiceTest:false, requestVoice:false, volume:false, gamepad:false });
+export const session=$state({ mode:'manual', warning:'', voiceTest:false, requestVoice:false, volume:false, gamepad:false, policy:false });
 export const speech=$state({ k:0, buffer:[], cost:0, ms:0 });
 export const deviceLabels={ microphone:'Microphone', recognition:'Speech recognition', gamepad:'Gamepad / foot pedal', wake:'Screen wake lock', volume:'Android volume keys', camera:'QR camera', storage:'Persistent storage' };
 export const active='ACTIVE', sim='SIMULATOR ACTIVE', denied='RESTRICTED';
@@ -115,6 +115,7 @@ export async function checkPower() {
   try {
     const device=await LoomPrompter.environment();
     devices.volume=active;
+    session.policy=!!device.policy;
     if(device.sdk<31||device.batterySaver) prefs.theme='eco';
   } catch { devices.volume=denied; }
 }

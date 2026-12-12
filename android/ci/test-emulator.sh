@@ -37,7 +37,22 @@ adb shell svc data disable
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
-if ! ci/gradle.sh :app:connectedReleaseAndroidTest; then
+# Install the downloaded artifacts, never a second build from source.
+cd "$RUNNER_TEMP/packages"
+sha256sum --check SHA256SUMS
+adb install scriptloom-bootstrap.apk
+adb shell am start -W -n com.scriptloom.app.bootstrap/.BootstrapActivity
+adb shell uiautomator dump /sdcard/launcher.xml
+if ! adb exec-out cat /sdcard/launcher.xml | grep 'Download full Android app' >/dev/null; then
+  echo '::error::Offline bootstrap did not display its editor and download action.'
+  adb logcat -d -s AndroidRuntime | tail -15 | while read -r line; do echo "::error title=Bootstrap::${line:0:360}"; done
+  exit 1
+fi
+adb shell am force-stop com.scriptloom.app.bootstrap
+adb install scriptloom.apk
+adb install -t test.apk
+adb shell am instrument -w com.scriptloom.app.test/androidx.test.runner.AndroidJUnitRunner | tee tests.log
+if ! grep -q 'OK (1 test)' tests.log; then
   adb logcat -d -s AndroidRuntime Capacitor Capacitor/Console TestRunner chromium | tail -160
   adb logcat -d -s StudioTest chromium:E AndroidRuntime Capacitor/Console TestRunner | grep -E 'StudioTest|Error|Exception|failed|chromium|Capacitor/Console|StudioInstrumentedTest.kt:' | tail -25 | while read -r line; do echo "::error title=Device test::${line:0:360}"; done
   exit 1

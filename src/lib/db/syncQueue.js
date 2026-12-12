@@ -1,14 +1,9 @@
+import { base64url as encode, bytesFromURL as decode } from '../codec.js';
 import { mergeScripts } from './crdt.js';
 import { setting, setSetting, load, save } from './vault.js';
 
 // A link is an unguessable, end-to-end encryption key. Only its SHA-256
 // address and ciphertext leave the browser. Unlinked projects stay local.
-const encode=bytes=>{
-  const parts=[];
-  for(let i=0;i<bytes.length;i+=24576) parts.push(btoa(String.fromCharCode(...bytes.subarray(i,i+24576))));
-  return parts.join('').replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
-};
-const decode=text=>Uint8Array.from(atob(text.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
 const keyOf=code=>crypto.subtle.importKey('raw',decode(code),'AES-GCM',false,['encrypt','decrypt']);
 const address=async code=>encode(new Uint8Array(await crypto.subtle.digest('SHA-256',decode(code))));
 export async function seal(doc, code) {

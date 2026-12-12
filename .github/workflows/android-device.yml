@@ -1,36 +1,32 @@
 name: Android 34 device acceptance
 on:
   workflow_call:
-  push:
-    paths: ['.github/workflows/android-device.yml', 'android/ci/**']
 permissions:
   contents: read
 jobs:
   device:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v5
-      - run: node scripts/guard.js
-      - uses: actions/setup-node@v5
         with:
-          node-version: 22
-          cache: npm
+          persist-credentials: false
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
+      - name: Download signed packages from the build job
+        uses: actions/download-artifact@v7
+        with:
+          name: Android-packages
+          path: ${{ runner.temp }}/packages
       - name: Enable emulator acceleration
         run: sudo chmod 0666 /dev/kvm
-      - run: npm ci && npm run build && npx cap sync android
-      - name: Compile native plugins and test suite
-        run: android/ci/gradle.sh :app:assembleRelease :app:assembleReleaseAndroidTest
-      - name: Install release and exercise offline editor, volume buttons and screen flag
+      - name: Install both APKs and verify offline writing, prompting, controls, audio and PDF
         run: android/ci/test-emulator.sh
       - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: android-device-results
-          path: android/app/build/reports/androidTests
+          path: ${{ runner.temp }}/packages/tests.log
           if-no-files-found: ignore

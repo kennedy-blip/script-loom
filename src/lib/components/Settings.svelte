@@ -1,5 +1,5 @@
 <script>
-  import { prefs, themes, panels, openPanel, changeMode } from '$lib/studio.svelte.js';
+  import { ui, prefs, themes, panels, openPanel, changeMode } from '$lib/studio.svelte.js';
   import Check from '@lucide/svelte/icons/check';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Keyboard from '@lucide/svelte/icons/keyboard';
@@ -36,6 +36,7 @@
     {/if}
   {/each}
 </div>
+{#if ui.offline}<small>{ui.offline}</small>{/if}
 <small>ScriptLoom · 1.0.0-build.61</small>
 <style>
   .themes { display:grid; grid-template-columns:1fr 1fr; gap:10px }

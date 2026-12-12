@@ -36,6 +36,7 @@
   <button onclick={()=>openPanel('vault')}><Folder size={16}/>Open or import</button>
   <button onclick={()=>openPanel('title')}><File size={16}/>Title page</button>
   <button onclick={()=>openPanel('studio')}><Pen size={16}/>Screenplay studio</button>
+  <button onclick={()=>openPanel('apk')}><Smartphone size={16}/>Android download</button>
 {/snippet}
 <header class:prompting>
   <div class="left">
@@ -78,7 +79,7 @@
           <button onclick={()=>openPanel('settings')}><Settings size={16}/>Studio settings</button>
           {#if ui.phone}<button onclick={()=>{ui.phone=false;ui.menu='';}}><Monitor size={16}/>Exit mobile preview</button>{/if}
           <hr/>{@render roleMenu()}
-          <hr/>{#each ['scenes','cast','beats','read','revisions','apk'] as key}<button onclick={()=>openPanel(key)}>{panels[key]}</button>{/each}
+          <hr/>{#each ['scenes','cast','beats','read','revisions'] as key}<button onclick={()=>openPanel(key)}>{panels[key]}</button>{/each}
         </div>
       {/if}
     </div>

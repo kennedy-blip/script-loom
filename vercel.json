@@ -1,8 +1,42 @@
 {
   "framework": "vite",
-  "functions": { "api/scriptloom.py": { "includeFiles": "python_script/**" } },
+  "functions": {
+    "api/scriptloom.py": {
+      "includeFiles": "python_script/**"
+    }
+  },
   "rewrites": [
-    { "source": "/api/parity", "destination": "/api/scriptloom?endpoint=parity" },
-    { "source": "/api/share", "destination": "/api/scriptloom?endpoint=share" }
+    {
+      "source": "/api/parity",
+      "destination": "/api/scriptloom?endpoint=parity"
+    },
+    {
+      "source": "/api/share",
+      "destination": "/api/scriptloom?endpoint=share"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/scriptloom-bootstrap.apk",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/vnd.android.package-archive"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"scriptloom-bootstrap.apk\""
+        }
+      ]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    }
   ]
 }

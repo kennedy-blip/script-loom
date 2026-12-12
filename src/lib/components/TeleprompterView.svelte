@@ -30,6 +30,12 @@
   $effect(()=>{
     if(nativeAndroid) LoomPrompter.display({ flipX:hardware&&prefs.flipX,flipY:hardware&&prefs.flipY,orientation:prefs.orientation });
   });
+  $effect(()=>{
+    if (nativeAndroid && session.policy) {
+      const quiet = prefs.quietStage && prefs.preset==='Live Stage' && ui.focus;
+      LoomPrompter.stage({quiet}).catch(()=>notice('Check Android Do Not Disturb access.'));
+    }
+  });
   const run=spring(.94,motion);
   const speed=tweened(0,{duration:320,easing:cubicInOut});
   const printable=new Set(['scene_heading','action','character','dialogue','parenthetical','transition','lyrics','centered']);

@@ -1,1 +1,3 @@
 android/gradlew.bat text eol=crlf
+
+src/assets/bootstrap.json linguist-generated=true

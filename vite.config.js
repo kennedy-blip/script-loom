@@ -3,6 +3,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { serve } from './api/sync.js';
+import { offlineStudio } from './scripts/offline.js';
 import { scan } from './scripts/guard.js';
 
 const host = { host: '0.0.0.0', allowedHosts: ['.e2b.app'] };
@@ -18,7 +19,7 @@ function parity(server) {
   });
 }
 export default defineConfig({
-  plugins: [svelte(), {
+  plugins: [svelte(), offlineStudio(), {
     name: 'source-audit',
     configurePreviewServer: parity,
     configureServer(server) {

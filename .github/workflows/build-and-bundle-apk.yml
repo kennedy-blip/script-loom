@@ -1,0 +1,104 @@
+name: Build and bundle APK
+on:
+  push:
+    branches: [main, 'arena/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish this verified version as a new GitHub release
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      temporary: ${{ steps.apk.outputs.temporary }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Fail fast on TypeScript
+        run: node scripts/guard.js
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Assemble release and verify Android signatures
+        id: apk
+        env:
+          # Only the trusted main branch can read a production keystore.
+          LOOM_KEYSTORE_BASE64: ${{ github.ref == 'refs/heads/main' && secrets.LOOM_KEYSTORE_BASE64 || '' }}
+          LOOM_STORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.LOOM_STORE_PASSWORD || '' }}
+          LOOM_KEY_ALIAS: ${{ github.ref == 'refs/heads/main' && secrets.LOOM_KEY_ALIAS || '' }}
+          LOOM_KEY_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.LOOM_KEY_PASSWORD || '' }}
+        run: android/ci/build-release.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Android-packages
+          path: ${{ runner.temp }}/packages
+          retention-days: 3
+          if-no-files-found: error
+  device:
+    needs: build
+    uses: ./.github/workflows/android-device.yml
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: node scripts/guard.js
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: npm ci && npm test && npm run build
+      - run: npx playwright install --with-deps chromium --only-shell
+      - run: npm run test:browser
+  publish:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.publish) ||
+      (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-apk]'))
+    needs: [build, device, web]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: Android-packages
+      - name: Publish the exact tested binaries and verify the public download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TEMPORARY: ${{ needs.build.outputs.temporary }}
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS
+          tag=v1.0.0-build.61
+          options=()
+          note='ScriptLoom for Android 7 or newer (target SDK 34). Choose scriptloom.apk for the full offline studio. The smaller bootstrap is a separate scratchpad and prompter.'
+          if [[ "$TEMPORARY" != false ]]; then
+            options+=(--prerelease)
+            note+=$'\n\nPreview signed with a one-build CI key. Export your drafts before uninstalling or switching signatures.'
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title 'ScriptLoom 1.0.0 · Build 61' --notes "$note" "${options[@]}" scriptloom.apk scriptloom-bootstrap.apk SHA256SUMS
+          gh release download "$tag" --dir downloaded --pattern '*.apk'
+          (cd downloaded && sha256sum --check ../SHA256SUMS)

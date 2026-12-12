@@ -9,16 +9,16 @@ export const roles = ['Standard', 'Pro', 'Admin'];
 export const prefs = $state({
   theme: 'obsidian', tier: 'Pro', preset: 'Studio Pro', zoom: 100,
   wpm: 180, size: 60, margin: 12, eyeline: 40, glow: 70, flipX: false, flipY: false,
-  orientation: 'auto', hardwareFlip:false, pedals:{ toggle:'Enter', faster:'PageUp', slower:'PageDown' },
+  orientation: 'auto', hardwareFlip:false, quietStage:false, pedals:{ toggle:'Enter', faster:'PageUp', slower:'PageDown' },
   voiceSync: false, firstUse: true, lastId: null
 });
 export const ui = $state({
-  ready: false, mode: 'write', drawer: '', menu: '', phone: false, focus: false,
+  ready: false, offline: '', mode: 'write', drawer: '', menu: '', phone: false, focus: false,
   toast: '', typing: 0, playing: false, page: 1, saved: 'Saved locally'
 });
 export const panels = {
   settings: 'Studio settings', permissions: 'Permissions & devices', inspector: 'Admin Inspector',
-  vault: 'Production vault', export: 'Export & share', title: 'Title page',
+  share:'Share project', receive:'Import code', vault: 'Production vault', export: 'Export & share', title: 'Title page',
   scenes: 'Scene navigator', cast: 'Character breakdown', beats: 'Beat board',
   read: 'Table read', revisions: 'Revisions', rig: 'Prompter controls',
   help: 'Keyboard shortcuts', apk: 'Android download', studio: 'Screenplay studio'

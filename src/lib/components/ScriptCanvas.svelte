@@ -3,7 +3,7 @@
   import Minimize from '@lucide/svelte/icons/minimize';
   import { project as doc } from '$lib/editor/project.svelte.js';
   import { ui, prefs, notice } from '$lib/studio.svelte.js';
-  import { advance, changeElement, column, cycle, decorate, findRow, pocketRows, rowsFor, sourceRange } from '$lib/editor/writing.js';
+  import { advance, changeElement, column, cycle, decorate, dialoguePairs, pairSpeech, findRow, pocketRows, rowsFor, sourceRange } from '$lib/editor/writing.js';
   import { revisionMarks } from '$lib/editor/revisions.js';
   import PageView from './PageView.svelte';
   import ElementBar from './ElementBar.svelte';
@@ -110,11 +110,12 @@
   function format(mark) { update(...decorate(doc.raw,start,end,mark)); }
   function dual() {
     const line=active?.line??0;
-    const cues=plan.tokens.filter(t=>t.type==='character'&&t.line<=line);
-    if (cues.length<2 || plan.tokens.some(t=>t.type==='scene_heading'&&t.line>cues.at(-2).line&&t.line<=line)) return notice('Place the cursor in the second speech of a pair.');
-    const at=cues.at(-1).line, text=plan.source[at], offset=plan.starts[at];
-    const replacement=text.endsWith('^')?text.replace(/\s*\^$/,''):text+' ^';
-    update(doc.raw.slice(0,offset)+replacement+doc.raw.slice(offset+text.length),cursor+replacement.length-text.length);
+    const cue=dialoguePairs(plan).findLast(c=>c.line<=line);
+    if (cue?.partner==null || !['character','parenthetical','dialogue'].includes(type)) {
+      return notice('Place the cursor in the second of two adjacent speeches.');
+    }
+    const [raw,at]=pairSpeech(plan,cue.line);
+    update(raw,line===cue.line?at:cursor+raw.length-doc.raw.length);
   }
   function move(e) {
     const right=e.key==='ArrowRight'||e.key==='ArrowDown'||e.key==='End';

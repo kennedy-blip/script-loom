@@ -1,6 +1,7 @@
 <script>
   import DeviceSync from './DeviceSync.svelte';
   import { onMount } from 'svelte';
+  import QR from '@lucide/svelte/icons/qr-code';
   import Plus from '@lucide/svelte/icons/plus';
   import Trash from '@lucide/svelte/icons/trash-2';
   import File from '@lucide/svelte/icons/file-text';
@@ -44,6 +45,7 @@
     <button class="btn fill" onclick={()=>file.click()}><Upload size={16}/>Import file</button>
     <input type="file" hidden accept=".fdx,.fountain,.txt" bind:this={file} onchange={read}/>
   </div>
+  <button class="btn" onclick={()=>openPanel('receive')}><QR size={16}/>Import code</button>
   <div class="stack">
     <div class="between"><span class="label">On this device · {list.length}</span><button class="btn" onclick={()=>openPanel('title')}>Edit title page</button></div>
     {#each list as item}
@@ -77,6 +79,11 @@
         <Download size={17}/>
       </button>
     {/each}
+  </div>
+  <div class="stack">
+    <button class="primary" onclick={()=>openPanel('share')}><QR size={17}/>Share project</button>
+    <small>Send a private copy with notes, revisions, beat tags and cast settings. No account required.</small>
+    <button class="btn" onclick={()=>openPanel('receive')}>Import code</button>
   </div>
 {/if}
 <button class="btn" onclick={()=>openPanel('apk')}><Phone size={16}/>Get the Android app</button>
