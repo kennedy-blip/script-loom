@@ -1,0 +1,126 @@
+name: Build and bundle APK
+on:
+  push:
+    branches: [main, 'arena/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish this verified version as a new GitHub release
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      temporary: ${{ steps.apk.outputs.temporary }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Fail fast on TypeScript
+        run: node scripts/guard.js
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Assemble release and verify Android signatures
+        id: apk
+        env:
+          # Only the trusted main branch can read a production keystore.
+          LOOM_KEYSTORE_BASE64: ${{ github.ref == 'refs/heads/main' && secrets.LOOM_KEYSTORE_BASE64 || '' }}
+          LOOM_STORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.LOOM_STORE_PASSWORD || '' }}
+          LOOM_KEY_ALIAS: ${{ github.ref == 'refs/heads/main' && secrets.LOOM_KEY_ALIAS || '' }}
+          LOOM_KEY_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.LOOM_KEY_PASSWORD || '' }}
+        run: android/ci/build-release.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Android-packages
+          path: ${{ runner.temp }}/packages
+          retention-days: 3
+          if-no-files-found: error
+  device:
+    needs: build
+    uses: ./.github/workflows/android-device.yml
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: node scripts/guard.js
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: npm ci && npm test && npm run build
+      - name: Use the hosted runner's Chrome
+        run: |
+          browser=$(command -v google-chrome || command -v google-chrome-stable)
+          "$browser" --version
+          echo "CHROMIUM_PATH=$browser" >> "$GITHUB_ENV"
+      - name: Exercise Chromium online and disconnected
+        run: |
+          set -o pipefail
+          if ! npm run test:browser 2>&1 | tee "$RUNNER_TEMP/browser.log"; then
+            grep -E 'Error:|Timeout|[0-9] failed|\.spec\.js:' "$RUNNER_TEMP/browser.log" | tail -18 | while read -r line; do echo "::error title=Browser::${line:0:300}"; done
+            exit 1
+          fi
+  publish:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.publish) ||
+      (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-apk]'))
+    needs: [build, device, web]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: Android-packages
+      - name: Publish the two tested packages and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TEMPORARY: ${{ needs.build.outputs.temporary }}
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS
+          tag=v1.0.0-build.61
+          options=()
+          note='**Install `scriptloom.apk` for the full offline studio.** Android 7.0+ (target SDK 34) with a current Android System WebView.'
+          if [[ "$TEMPORARY" != false ]]; then
+            options+=(--prerelease)
+            note+=$'\n\n> **Test release:** The full studio uses a one-build CI signing key. Export your projects before changing builds. Android may require uninstalling first, which removes the local vault.'
+          fi
+          note+=$'\n\nWrite and export screenplays, rehearse with the bundled stereo cast, or use the mirrored prompter. The separate `scriptloom-bootstrap.apk` is a single-draft scratchpad and prompter. It does not share the full studio’s vault.'
+          note+=$'\n\n### SHA-256\n\n```text\n'"$(cat SHA256SUMS)"$'\n```'
+          gh release create "$tag" --target "$GITHUB_SHA" --title 'ScriptLoom 1.0.0 · Build 61' --notes "$note" "${options[@]}" scriptloom.apk scriptloom-bootstrap.apk SHA256SUMS
+      - name: Verify both public links without a GitHub session
+        run: |
+          set -euo pipefail
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/v1.0.0-build.61"
+          mkdir downloaded
+          for file in scriptloom.apk scriptloom-bootstrap.apk SHA256SUMS; do
+            curl --fail --location --silent --show-error --proto '=https' --retry 5 --retry-all-errors --max-time 90 \
+              "$url/$file" --output "downloaded/$file"
+          done
+          cmp SHA256SUMS downloaded/SHA256SUMS
+          (cd downloaded && sha256sum --check ../SHA256SUMS)
+          cat SHA256SUMS

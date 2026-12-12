@@ -1,0 +1,36 @@
+{
+  "fountain": {
+    "input": "EXT. CEMETERY - DAY\nJOHNNY (20s) and BARBARA (20s) walk among the gravestones.\nBARBARA\n(shivering)\nThey're coming to get you, Barbara!\nJOHNNY ^\nStop it, Barbara!",
+    "expected": [
+      {"type":"scene_heading", "text":"EXT. CEMETERY - DAY"},
+      {"type":"action", "text":"JOHNNY (20s) and BARBARA (20s) walk among the gravestones."},
+      {"type":"dual_dialogue_begin"},
+      {"type":"character", "text":"BARBARA", "dual":"left"},
+      {"type":"parenthetical", "text":"(shivering)"},
+      {"type":"dialogue", "text":"They're coming to get you, Barbara!"},
+      {"type":"character", "text":"JOHNNY", "dual":"right"},
+      {"type":"dialogue", "text":"Stop it, Barbara!"},
+      {"type":"dual_dialogue_end"}
+    ]
+  },
+  "pagination": {
+    "tokens": [
+      {"type":"scene_heading", "text":"INT. LAB - NIGHT"},
+      {"type":"action", "text":"A window opens.\nA curtain stirs."},
+      {"type":"character", "text":"DR. GRUVER"}
+    ],
+    "monologue":54,
+    "expected":{"used":[54,9],"counts":[46,8],"more":54,"continued":"DR. GRUVER (CONT'D)"}
+  },
+  "prompter": {
+    "script":"The quick brown fox jumps over the lazy dog near the river bank.",
+    "recognized":["fox","jumps","over","the","lazy"],
+    "positions":[0,12.5,25,37.5,50,62.5,75,87.5,100,112.5,125,137.5,150],
+    "expected":{"k":7,"target":87.5}
+  },
+  "beats": {
+    "pages":100,
+    "tags":[{"beat":"Catalyst","page":14},{"beat":"Midpoint","page":48},{"beat":"All Is Lost","page":77}],
+    "expected":{"deltas":[4,-2,2],"sum":24,"sigma":2.8284271247461903,"rating":"EXCELLENT (Tight Structure)"}
+  }
+}
