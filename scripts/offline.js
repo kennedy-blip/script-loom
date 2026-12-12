@@ -5,6 +5,9 @@ import { apkStream, apkMime, bootstrapName } from '../src/lib/apk/archive.js';
 import components from '../src/assets/bootstrap.json' with {type:'json'};
 
 export function offlineStudio() {
+  const notices=['@fontsource/courier-prime/LICENSE','@fontsource-variable/inter/LICENSE','@lucide/svelte/LICENSE',
+    '@capacitor/core/LICENSE','@capacitor/android/LICENSE','svelte/LICENSE.md','jsqr/LICENSE']
+    .map(path=>`${path}\n\n${readFileSync('node_modules/'+path,'utf8')}`).join('\n\n');
   const apk=Buffer.concat([...apkStream(components)]);
   if(createHash('sha256').update(apk).digest('hex')!==components.sha256) throw new Error('Bootstrap digest mismatch.');
   const endpoint=(server)=>server.middlewares.use('/'+bootstrapName,(_,res)=>{
@@ -15,7 +18,10 @@ export function offlineStudio() {
     name:'offline-studio',
     configureServer:server=>{endpoint(server);},
     configurePreviewServer:server=>{endpoint(server);},
-    generateBundle(){this.emitFile({type:'asset',fileName:bootstrapName,source:apk});},
+    generateBundle(){
+      this.emitFile({type:'asset',fileName:bootstrapName,source:apk});
+      this.emitFile({type:'asset',fileName:'licenses/packages.txt',source:notices});
+    },
     writeBundle({dir}) {
       const entries=readdirSync(dir,{recursive:true,withFileTypes:true}).filter(f=>f.isFile())
         .map(f=>join(f.parentPath,f.name).slice(dir.length).replaceAll('\\','/'))

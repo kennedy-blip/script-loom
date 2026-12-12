@@ -49,7 +49,7 @@
   let pointer=0, target=0, velocity=0, y=0, energy=0, spokenIndex=0, lastSim=-1, matched=false;
   let current=$state(0), ended=$state(false), ready=$state(false);
   let origin=null;
-  let font=$derived(width<600?Math.max(24,Math.round(prefs.size*.62)):prefs.size);
+  let font=$derived(width<600?prefs.phoneSize:prefs.size);
   let guide=$derived(height*prefs.eyeline/100);
   let voice=$derived(['speech','simulation'].includes(session.mode));
   let test=$derived(session.voiceTest||session.mode==='denied');
@@ -96,7 +96,7 @@
     paint();
   }
   function match(buffer) {
-    if (!ui.playing || !positions.length) return;
+    if (!ui.playing || ui.drawer || !positions.length) return;
     const start=performance.now();
     const result=alignSpeech(script,positions,buffer,spokenIndex,guide);
     Object.assign(speech,{...result,buffer,ms:performance.now()-start});
@@ -173,19 +173,17 @@
       seek(origin.index+delta/(font*.26)*(prefs.flipY?-1:1));
     }
   }
-  function stageMode() {
-    ui.focus=!ui.focus;
-    if (ui.focus && !ui.phone) stage.closest('.frame').requestFullscreen?.().catch(()=>{});
-  }
+  function stageMode() { ui.focus=!ui.focus; }
   $effect(()=>{
-    if (!ui.focus && document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+    if (ui.focus && !ui.phone && !document.fullscreenElement) {
+      stage.closest('.frame').requestFullscreen?.().catch(()=>{});
+    } else if (!ui.focus && document.fullscreenElement) document.exitFullscreen().catch(()=>{});
   });
   onMount(()=>{
     run.set(1);
     measure();
     document.fonts.ready.then(measure);
     if (!count) ui.playing=false;
-    if (prefs.preset==='Live Stage') stageMode();
     const release=nativeAndroid?androidControl(adjust):keepAwake();
     let raf, previous=performance.now();
     const loop=now=>{
@@ -199,6 +197,7 @@
   });
 </script>
 <svelte:window onkeydown={key}/>
+<svelte:document onfullscreenchange={()=>{if (!document.fullscreenElement) ui.focus=false;}}/>
 <div class="prompter" class:cinema={prefs.theme==='cinema'} bind:this={stage} bind:clientWidth={width} bind:clientHeight={height} style:--font="{font}px" style:--eye="{prefs.eyeline}%" style:--margin="{prefs.margin}%" style:--enter={$run}>
   <div class="mirror" style:transform="scaleX({!hardware&&prefs.flipX?-1:1}) scaleY({!hardware&&prefs.flipY?-1:1})">
     <EyelineGuide {font} {height}/>
@@ -242,6 +241,7 @@
       </div>
     </div>
   {:else}
+    <button class="icon leave mirror-shortcut" class:selected={prefs.flipX} title="Flip horizontally" aria-pressed={prefs.flipX} onclick={()=>prefs.flipX=!prefs.flipX}><Horizontal size={18}/></button>
     <button class="icon leave" title="Exit full screen" onclick={stageMode}><Minimize size={18}/></button>
     {#if test || session.warning}<small class="flag">{test?'SIMULATOR ACTIVE':session.warning}</small>{/if}
   {/if}
@@ -274,6 +274,7 @@
   .readout small { font-size:10px }
   .scrub { height:4px; display:block; margin:12px 0 }
   .leave { position:absolute; right:16px; top:16px; opacity:.7 }
+  .mirror-shortcut { right:58px }
   .flag { position:absolute; bottom:18px; left:18px }
   .empty { position:absolute; top:40%; width:100%; text-align:center; translate:0 -50%; font-size:18px }
   @container (max-width:600px) {

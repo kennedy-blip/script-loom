@@ -82,7 +82,7 @@
   </div>
   <div class="stack">
     <button class="primary" onclick={()=>openPanel('share')}><QR size={17}/>Share project</button>
-    <small>Send a private copy with notes, revisions, beat tags and cast settings. No account required.</small>
+    <small>Send a copy with notes, revisions, beat tags and cast settings. No account required.</small>
     <button class="btn" onclick={()=>openPanel('receive')}>Import code</button>
   </div>
 {/if}

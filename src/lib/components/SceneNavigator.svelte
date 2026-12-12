@@ -7,10 +7,11 @@
   import { project } from '$lib/editor/project.svelte.js';
   import { openPanel, motion } from '$lib/studio.svelte.js';
   let { compact=false } = $props();
-  let dragging=$state(null), over=$state(null), heading=$state('');
+  let dragging=$state(null), over=$state(null), heading=$state(''), moved=$state('');
   let here=$derived(project.scenes.findLast(s=>s.start<=project.cursor));
   const offset=spring(0,motion);
   function move(from,to) {
+    moved=project.scenes[from].id;
     project.reorder(from,to);
     const displacement=(from-to)*66;
     offset.set(displacement,{hard:true}); offset.set(0);
@@ -28,7 +29,7 @@
   <div class="between"><span class="label">{project.scenes.length} scenes</span><small>Drag to reorder</small></div>
   {#each project.scenes as scene,i (scene.id)}
     <div class="scene box row" role="group" aria-label={scene.heading} class:active={scene.id===here?.id} class:drop={over===i&&dragging!==i}
-      style:translate={i===over?`0 ${$offset}px`:undefined}
+      style:translate={scene.id===moved?`0 ${$offset}px`:undefined}
       draggable="true" ondragstart={e=>{dragging=i;e.dataTransfer.setData('text/plain',String(i));}}
       ondragover={e=>{if (dragging!=null) { e.preventDefault(); over=i; }}}
       ondragend={()=>{dragging=null;over=null;}}

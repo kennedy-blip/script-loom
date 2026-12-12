@@ -27,6 +27,26 @@ export function mergeScripts(a, b) {
   const all = mergeRows([...a.scenes, ...a.deleted], [...b.scenes, ...b.deleted]);
   const scenes = all.filter(row=>!row.deleted);
   const deleted = all.filter(row=>row.deleted);
-  const raw = latest.prefix + scenes.map(s=>s.chunk).join('');
-  return { ...latest, raw, scenes, deleted, revisions:mergeRows(a.revisions,b.revisions) };
+  // Concurrent appends can each be the old last scene, with no trailing
+  // newline. Never fuse the next heading into the previous character's line.
+  const prefix=latest.prefix+(latest.prefix && scenes.length && !latest.prefix.endsWith('\n')?'\n\n':'');
+  const raw = prefix + scenes.map((s,i)=>s.chunk +
+    (i+1<scenes.length && !s.chunk.endsWith('\n') ? '\n\n' : '')).join('');
+  const revisions=mergeRows(a.revisions,b.revisions).sort((a,b)=>b.timestamp-a.timestamp);
+  const doc={...latest,prefix,raw,scenes,deleted,revisions,revisionHistory:revisions.map(r=>r.id)};
+  if (a.characters && b.characters) {
+    // A new speaking part can arrive in a scene from the older document.
+    // Keep its assigned voice; never resurrect a role from a deleted scene.
+    const cast=mergeRows(latest.characters,(latest===a?b:a).characters);
+    const keep=new Set(latest.characters.map(c=>c.id));
+    const speaking=new Set(scenes.flatMap(s=>s.characters??[]));
+    const byName=new Map();
+    for (const c of cast) {
+      if (!keep.has(c.id) && !speaking.has(c.name)) continue;
+      const key=c.name??c.id, prev=byName.get(key);
+      if (!prev || compare(c.clock,prev.clock)>0) byName.set(key,c);
+    }
+    doc.characters=[...byName.values()];
+  }
+  return doc;
 }

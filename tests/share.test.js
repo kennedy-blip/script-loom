@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { shareCode, readCode, qrFrames, ScanBatch } from '../src/lib/share/code.js';
 import { bootstrap } from '../src/lib/apk/archive.js';
 import { sha256 } from '../src/lib/codec.js';
@@ -16,9 +16,11 @@ const doc={id:crypto.randomUUID(),raw,title:'Un café ☕',includeTitle:true,aut
 test('Portable code includes authored metadata, tags, frozen pages and cast, not local IDs or keys',async()=>{
   const code=await shareCode(doc);
   assert.match(code,/^SCRIPT-LOOM:\/\/v1:[\w-]+$/);
-  const packet=JSON.parse(execFileSync(process.env.PYTHON||'python3',['-c',`import zlib,sys,base64
-value=sys.stdin.read().split(':')[-1]
-sys.stdout.buffer.write(zlib.decompress(base64.urlsafe_b64decode(value+'='*(-len(value)%4))))`],{input:code}));
+  const packet=JSON.parse(execFileSync(process.env.PYTHON||'python3',['-m','python_script.share'],{input:JSON.stringify({code})}));
+  for (const broken of [code.slice(0,-5),code+'X123',code+'!',null]) {
+    const result=spawnSync(process.env.PYTHON||'python3',['-m','python_script.share'],{input:JSON.stringify({code:broken})});
+    assert.equal(result.status,2);assert.equal(result.stdout.length,0);
+  }
   assert.equal(packet.raw,raw);assert.equal(packet.private,undefined);assert.equal(packet.id,undefined);
   const copy=await readCode(code);
   assert.notEqual(copy.id,doc.id);assert.equal(copy.scenes[0].scriptId,copy.id);

@@ -1,5 +1,6 @@
 <script>
   import { onMount } from 'svelte';
+  import { ui } from '$lib/studio.svelte.js';
   import Refresh from '@lucide/svelte/icons/refresh-cw';
   import { runVectors, same } from '$lib/engines/parity.js';
   let { pages = [], speech = {}, queue = [] } = $props();
@@ -47,6 +48,7 @@
 </div>
 <div class="stack">
   <h3>Pagination · 55 lines</h3>
+  <small>Last local save: {ui.saveMs?.toFixed(2)??'—'} ms · Worker analysis: {ui.workerMs?.toFixed(2)??'—'} ms</small>
   <div class="metrics scroll">
     {#each pages as page}<div class="between"><small>Page {page.number}</small><progress max="55" value={page.used}></progress><small>{page.used} / 55</small></div>{/each}
   </div>

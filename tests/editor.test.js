@@ -40,3 +40,14 @@ test('Only adjacent speeches can be paired; removing the caret is lossless',asyn
   assert.equal(dialoguePairs(paired)[1].paired,true);
   assert.equal(pairSpeech(paired,3)[0],raw);
 });
+
+test('Inline emphasis is preserved across wrapped PDF rows without printing delimiters',()=>{
+  const doc={raw:'She runs **out** and *back* to the _stage_ before the ***curtain falls***.'};
+  const plan=analyze(doc.raw);
+  const pdf=new TextDecoder().decode(compilePDF(doc,plan.pages,plan.tokens));
+  assert.match(pdf,/\/F2 12 Tf .*<6f7574>/);assert.match(pdf,/\/F3 12 Tf .*<6261636b>/);
+  assert.match(pdf,/\/F4 12 Tf/);assert.match(pdf,/0\.5 w [^\n]* l S/);
+  assert.match(pdf,/\/F4 6 0 R/);
+  const text=Array.from(pdf.matchAll(/<([\da-f]+)> Tj/g),m=>Buffer.from(m[1],'hex').toString()).join('');
+  assert.doesNotMatch(text,/[\*_]/);
+});

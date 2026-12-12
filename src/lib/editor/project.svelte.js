@@ -41,6 +41,8 @@ class Project {
   #pending = 0;
   #committed = 0;
   #worker;
+  #busy=false;
+  #queued;
   #storage = true;
   #backup = new Map();
   #order;
@@ -85,7 +87,10 @@ class Project {
     this.#order = null;
     this.suggested = null;
     stamp(record.clock);
-    this.#index(analyze(record.raw), true);
+    for (const scene of scenes) if(scene.clock) stamp(scene.clock);
+    // A reload may happen after the durable text write but before the
+    // worker's index transaction. Repair that version before it can sync.
+    this.#index(analyze(record.raw), !record.indexPending || save);
     this.cursor = this.scenes[0] ? this.scenes[0].start + this.plan.source[this.scenes[0].line].length : 0;
     ui.page = 1;
     prefs.lastId = record.id;
@@ -128,14 +133,20 @@ class Project {
     this.#backup.set(this.id, this.snapshot());
     if (!this.#storage) return;
     const seq = ++this.#pending;
+    const started=performance.now();
     vault.save(this.record, delta).then(()=>{
-      if (seq === this.#pending) { this.#committed=seq; ui.saved = 'Saved locally'; }
+      if (seq === this.#pending) {
+        this.#committed=seq;
+        ui.saved = 'Saved locally';
+        ui.saveMs=performance.now()-started;
+      }
     }).catch(storageError);
     this.#notify(this.id);
   }
   #index(result, initial = false) {
     const old = this.scenes, cast = this.characters, scriptId = this.id;
-    const available = new Map(old.map(s => [s.id,s]));
+    const previousRows = new Map(old.map(s => [s.id,s]));
+    const available = new Map(previousRows);
     // Match headings before falling back to position. Inserting a scene must
     // not transfer the beat and identity of the following scene to the new one.
     const mapped = result.scenes.map((s,i) => {
@@ -150,7 +161,9 @@ class Project {
       if (prev) available.delete(prev.id);
       const row = { ...s, id:prev?.id ?? uuid(), scriptId, beat:prev?.beat ?? '',
         synopsis:s.synopsis || prev?.synopsis || '', clock:prev?.clock };
-      if (!prev || this.record.deleted.some(d=>d.id===row.id) || row.chunk !== prev.chunk || row.order !== prev.order) row.clock = stamp();
+      const current=previousRows.get(row.id);
+      row.clock=(!current || row.chunk!==current.chunk || row.order!==current.order || row.beat!==current.beat)
+        ? stamp() : current.clock;
       return row;
     });
     const byName = new Map(cast.map(c => [c.name,c]));
@@ -164,7 +177,7 @@ class Project {
     this.plan = result;
     this.scenes = scenes;
     this.characters = characters;
-    this.record = { ...this.record, prefix:result.prefix, deleted };
+    this.record = { ...this.record, prefix:result.prefix, deleted, indexPending:false };
     if (initial) return;
     const sc = recordDelta(old,scenes), ca = recordDelta(cast,characters);
     if (sc.writes.length || ca.writes.length || sc.deletes.length || ca.deletes.length) {
@@ -183,14 +196,28 @@ class Project {
     this.suggested = pending;
     const version = ++this.version;
     ui.typing = performance.now();
-    if (raw.length > 40000 && typeof Worker !== 'undefined') {
+    if (!ui.drawer && raw.length > 40000 && typeof Worker !== 'undefined') {
       if (!this.#worker) {
         this.#worker = new Worker(new URL('./parser.worker.js', import.meta.url), {type:'module'});
-        this.#worker.onmessage = ({data})=>{ if (data.version===this.version) this.#index(data.result); };
-        this.#worker.onerror = () => { this.#worker.terminate(); this.#worker = null; this.#index(analyze(this.raw,this.suggested)); };
+        this.#worker.onmessage = ({data})=>{
+          const next=this.#queued;
+          this.#queued=null;
+          if (next && next.version===this.version) return this.#worker.postMessage(next);
+          this.#busy=false;
+          if (data.version===this.version) { ui.workerMs=data.elapsed;this.#index(data.result); }
+        };
+        this.#worker.onerror = () => {
+          this.#worker?.terminate();this.#worker=this.#queued=null;this.#busy=false;
+          this.#index(analyze(this.raw,this.suggested));
+        };
       }
+      this.record={...this.record,indexPending:true};
       this.#save(); // durable text first, derived rows follow the worker
-      this.#worker.postMessage({ version, raw, pending });
+      // A burst of edits may outpace structured cloning. Retain just one
+      // pending pass, so the next render always analyzes the newest draft.
+      const job={version,raw,pending};
+      if (this.#busy) this.#queued=job;
+      else { this.#busy=true;this.#worker.postMessage(job); }
     } else this.#index(analyze(raw, pending));
   }
   undo(redo = false) {
@@ -223,7 +250,7 @@ class Project {
     this.#save({ scenes:this.scenes.filter(s=>s.id===id) });
   }
   setVoice(id, fields) {
-    this.characters = this.characters.map(c=>c.id===id ? {...c,...fields} : c);
+    this.characters = this.characters.map(c=>c.id===id ? {...c,...fields,clock:stamp()} : c);
     this.#save({ characters:this.characters.filter(c=>c.id===id) });
   }
   setRevision(color) {

@@ -58,8 +58,8 @@
   </div>
   <div class="right">
     <div class="preview" role="group" aria-label="Device preview">
-      <button class="icon" aria-pressed="true" title="Desktop" onclick={()=>ui.phone=false}><Monitor size={17}/></button>
-      <button class="icon" aria-pressed="false" title="Mobile APK frame preview" onclick={()=>{ui.phone=true;ui.menu='';}}><Smartphone size={17}/></button>
+      <button class="icon" aria-pressed={!ui.phone} title="Desktop" onclick={()=>ui.phone=false}><Monitor size={17}/></button>
+      <button class="icon" aria-pressed={ui.phone} title="Mobile APK frame preview" onclick={()=>{ui.phone=true;ui.menu='';}}><Smartphone size={17}/></button>
     </div>
     <div class="rule"></div>
     {#if prompting}<button class="icon fixed" title="Prompter controls" onclick={()=>openPanel('rig')}><Sliders size={19}/></button>{/if}

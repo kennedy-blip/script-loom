@@ -3,7 +3,7 @@
   import Minimize from '@lucide/svelte/icons/minimize';
   import { project as doc } from '$lib/editor/project.svelte.js';
   import { ui, prefs, notice } from '$lib/studio.svelte.js';
-  import { advance, changeElement, column, cycle, decorate, dialoguePairs, pairSpeech, findRow, pocketRows, rowsFor, sourceRange } from '$lib/editor/writing.js';
+  import { advance, changeElement, column, cycle, decorate, dialoguePairs, editingType, pairSpeech, findRow, pocketRows, rowsFor, sourceRange } from '$lib/editor/writing.js';
   import { revisionMarks } from '$lib/editor/revisions.js';
   import PageView from './PageView.svelte';
   import ElementBar from './ElementBar.svelte';
@@ -18,20 +18,29 @@
   let plan=$derived(doc.plan);
   let sheets=$derived.by(()=>{
     let top=0;
-    return plan.pages.map(page=>{
-      const lines=rowsFor(page,plan);
-      const {rows,extra}=narrow?pocketRows(lines):{rows:lines,extra:0};
+    const layout=plan, maps=new Map();
+    return layout.pages.map(page=>{
+      // Paper size is fixed on desktop. Build the glyph ↔ source maps only
+      // for pages that are painted, clicked or searched for the caret.
+      const lines=()=>rowsFor(page,layout,maps);
+      let {rows,extra}=narrow?pocketRows(lines()):{extra:0};
       const size=(1056+extra*(864/55))*scale;
-      const sheet={rows,top,height:size};
+      let first=Infinity, last=-1;
+      for (const line of page.lines) {
+        const sourceLine=layout.tokens[line.index].line;
+        first=Math.min(first,sourceLine);
+        last=Math.max(last,sourceLine);
+      }
+      const sheet={top,height:size,from:layout.starts[first],to:layout.starts[last]+(layout.source[last]?.length??0),
+        get rows(){return rows??=lines();}};
       top+=size+24;
       return sheet;
     });
   });
-  let pageRows=$derived(sheets.map(sheet=>sheet.rows));
-  let allRows=$derived(pageRows.flat().filter(row=>row.points.length));
-  let active=$derived(findRow(allRows,cursor));
-  let type=$derived(active?.type || doc.suggested?.type || 'action');
-  let phoneFocus = false;
+  let activePage=$derived(sheets.findIndex(s=>cursor>=s.from && cursor<=s.to && findRow(s.rows,cursor)));
+  let active=$derived(activePage<0?null:findRow(sheets[activePage].rows,cursor));
+  let type=$derived(doc.record.indexPending ? editingType(doc.raw,cursor,doc.suggested) : active?.type || doc.suggested?.type || 'action');
+  let phoneFocus = false, touch;
   let savedId;
   let lastIndex = -1;
   let revision=$derived(doc.record.color!=='White' ? doc.activeRevision : null);
@@ -44,7 +53,7 @@
   function refocus(force = true) {
     if (!input || ui.drawer || ui.mode!=='write') return;
     if (force || !matchMedia('(pointer:coarse)').matches || phoneFocus) input.focus({preventScroll:true});
-    input.value=doc.raw;
+    if(input.value!==doc.raw) input.value=doc.raw;
     input.setSelectionRange(start,end,cursor===start?'backward':'forward');
   }
   function position(a,b=a,center=false,force=true) {
@@ -54,7 +63,7 @@
   }
   function reveal(center=false) {
     if (!viewport || !active) return;
-    const index=pageRows.findIndex(rows=>rows.includes(active));
+    const index=activePage;
     const y=sheets[index].top + (96+(active.row-1)*864/55)*scale;
     const x=(active.col*9.6 + column(active,cursor)*9.6 - (narrow?124:0))*scale;
     if (y>viewport.scrollTop+height-65 || y<viewport.scrollTop+15 || (center&&index>0)) {
@@ -119,10 +128,20 @@
   }
   function move(e) {
     const right=e.key==='ArrowRight'||e.key==='ArrowDown'||e.key==='End';
-    const row=active || allRows.find(r=>r.start>=cursor) || allRows.at(-1);
+    // While crossing a page boundary, skip non-editable (MORE) and
+    // continuation cues and explicit page breaks without materializing
+    // the whole document's glyph map on each key press.
+    let page=activePage;
+    if (page<0) page=sheets.findIndex(s=>s.to>=cursor);
+    if (page<0) page=sheets.findLastIndex(s=>s.to>=0);
+    if (page<0) return;
+    const editable=i=>sheets[i].rows.filter(r=>r.points.length);
+    const rows=editable(page);
+    const row=active || rows.find(r=>r.start>=cursor) || rows.at(-1);
     if (!row) return;
-    const index=allRows.indexOf(row);
-    const adjacent=allRows[index+(right?1:-1)];
+    const step=right?1:-1;
+    let adjacent=rows[rows.indexOf(row)+step];
+    for (let i=page+step; !adjacent && sheets[i]; i+=step) adjacent=editable(i).at(right?0:-1);
     let col=column(row,cursor);
     let to;
     if (e.key==='Home' || e.key==='End') to=right?row.points.at(-1):row.points[0];
@@ -138,6 +157,30 @@
     position(e.shiftKey?(cursor===start?end:start):to,to);
     reveal();
   }
+  function nextElement(soft=false) {
+    const source=sourceRange(doc.raw,cursor);
+    const caps=type==='action' && !soft && /^[A-Z][A-Z0-9 .'-]*(?:\([^)]+\))?\s*\^?$/.test(source.text) && !source.text.endsWith('.');
+    if (caps && start===end && cursor===source.end) {
+      const raw=doc.raw.slice(0,source.start)+'@'+doc.raw.slice(source.start);
+      update(...advance(raw,start+1,end+1,'character',false));
+    } else update(...advance(doc.raw,start,end,type,soft));
+  }
+  function beforeInput(event) {
+    if (event.isComposing || !event.cancelable) return;
+    // Many mobile IMEs emit keyCode 229, not an Enter keydown.
+    if (['insertLineBreak','insertParagraph'].includes(event.inputType)) {
+      event.preventDefault();
+      nextElement();
+    } else if (['insertText','insertFromPaste'].includes(event.inputType) && event.data &&
+               (event.data.length>256 || /[\r\n]/.test(event.data))) {
+      // Chromium's native multiline insertion into the hidden control can
+      // spend seconds laying out long scripts. Make it one undoable edit.
+      event.preventDefault();
+      const text=event.data.replace(/\r\n?/g,'\n');
+      const a=input.selectionStart, b=input.selectionEnd;
+      update(doc.raw.slice(0,a)+text+doc.raw.slice(b),a+text.length);
+    }
+  }
   function keydown(e) {
     if (e.isComposing || ui.drawer || ui.mode!=='write') return;
     const mod=e.metaKey||e.ctrlKey;
@@ -152,15 +195,10 @@
     } else if (key==='tab') {
       e.preventDefault();
       const i=cycle.indexOf(type);
-      select(cycle[(Math.max(i,0)+(e.shiftKey?-1:1)+cycle.length)%cycle.length]);
+      select(cycle[i<0?(e.shiftKey?cycle.length-1:0):(i+(e.shiftKey?-1:1)+cycle.length)%cycle.length]);
     } else if (key==='enter') {
       e.preventDefault();
-      const source=sourceRange(doc.raw,cursor);
-      const caps=type==='action' && !e.shiftKey && /^[A-Z][A-Z0-9 .'-]*(?:\([^)]+\))?\s*\^?$/.test(source.text) && !source.text.endsWith('.');
-      if (caps && start===end && cursor===source.end) {
-        const raw=doc.raw.slice(0,source.start)+'@'+doc.raw.slice(source.start);
-        update(...advance(raw,start+1,end+1,'character',false));
-      } else update(...advance(doc.raw,start,end,type,e.shiftKey));
+      nextElement(e.shiftKey);
     } else if (!mod&&!e.altKey&&['arrowleft','arrowright','arrowup','arrowdown','home','end'].includes(key)) {
       e.preventDefault();move(e);
     } else if (key==='backspace' && start===end && cursor===active?.start && doc.raw.slice(cursor-2,cursor)==='\n\n') {
@@ -173,13 +211,26 @@
     doc.cursor=input.selectionDirection==='backward'?start:end;
   }
   function pick(e) {
+    // The compatibility mousedown following a touch would blur the hidden
+    // text input. Wait for a genuine tap, not the beginning of a page pan.
+    if (e.pointerType==='touch') {
+      if (e.type==='pointerdown') {
+        e.preventDefault();
+        touch={id:e.pointerId,x:e.clientX,y:e.clientY};
+        return;
+      }
+      if (e.type!=='pointerup' || touch?.id!==e.pointerId) return;
+      const delta=Math.hypot(e.clientX-touch.x,e.clientY-touch.y);
+      touch=null;
+      if (delta>10) return;
+    } else if (e.type==='pointerup') return;
     const paper=e.target.closest?.('.paper');
     if (!paper || !viewport.contains(paper)) return;
     const rect=paper.getBoundingClientRect();
     let x=(e.clientX-rect.left)/scale/9.6;
     const y=( (e.clientY-rect.top)/scale - 96 - 6)/(864/55)+1;
     let best=Infinity, row=null;
-    for (const r of pageRows[Number(paper.dataset.page)-1]) {
+    for (const r of sheets[Number(paper.dataset.page)-1].rows) {
       if (!r.points.length) continue;
       const at=r.compressed ? 15+(x-15)/.7 : x;
       const dist=Math.abs(y-r.row)*100+Math.max(0,r.col-at,at-r.col-r.points.length);
@@ -188,7 +239,7 @@
     if (!row) return;
     if (row.compressed) x=15+(x-15)/.7;
     const point=row.points[Math.max(0, Math.min(row.points.length-1,Math.round(x-row.col)))];
-    if (e.type==='pointerdown') {
+    if (e.type==='pointerdown' || e.type==='pointerup') {
       if (e.button!==0) return;
       phoneFocus=true;
       if (e.pointerType!=='touch') e.preventDefault();
@@ -218,14 +269,14 @@
   {:else}
     <button title="Exit focus mode" class="icon glass exit" onclick={()=>ui.focus=false}><Minimize size={18}/></button>
   {/if}
-  <textarea class="capture" aria-label="Screenplay" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" bind:this={input}
-    oninput={readInput} onkeydown={keydown} onselect={syncSelection} onkeyup={syncSelection} onfocus={()=>focus=true} onblur={()=>focus=false}></textarea>
+  <textarea class="capture" wrap="off" rows="1" aria-label="Screenplay" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" bind:this={input}
+    onbeforeinput={beforeInput} oninput={readInput} onkeydown={keydown} onselect={syncSelection} onkeyup={syncSelection} onfocus={()=>focus=true} onblur={()=>focus=false}></textarea>
   <div class="pages" bind:this={viewport} bind:clientWidth={width} bind:clientHeight={height} onscroll={()=>scroll=viewport.scrollTop}>
     <div class="stack-pages" style:--scale={scale} style:width="{pageWidth}px">
       {#each plan.pages as page,i}
         <div class="sheet" style:height="{sheets[i].height}px">
           {#if sheets[i].top <= scroll+height+120 && sheets[i].top+sheets[i].height>=scroll-120}
-            <PageView {page} {narrow} fullHeight={sheets[i].height/scale} rows={pageRows[i]} {start} {end} {cursor} {focus} onpick={pick} {revision} {changed}/>
+            <PageView {page} {narrow} fullHeight={sheets[i].height/scale} rows={sheets[i].rows} {start} {end} {cursor} focus={focus || (narrow && !ui.drawer)} onpick={pick} {revision} {changed}/>
           {/if}
         </div>
       {/each}

@@ -4,7 +4,7 @@
   import shader from '../../shaders/projector-light.frag?raw';
   let canvas;
   $effect(() => {
-    if (!ui.ready || prefs.theme === 'eco' || prefs.theme === 'daylight' || ui.focus || ui.phone) return;
+    if (!ui.ready || ui.mode==='prompt' || prefs.theme === 'eco' || prefs.theme === 'daylight' || ui.focus || ui.phone) return;
     const compact = navigator.hardwareConcurrency <= 4;
     canvas.classList.toggle('compact', compact);
     const scene = surface(canvas, shader, compact ? 192 : 720);
@@ -14,7 +14,7 @@
     function frame(now) {
       id = requestAnimationFrame(frame);
       if (document.hidden || ui.drawer || (last && still.matches) || now - last < 15) return;
-      energy += ((ui.playing ? prefs.wpm / 400 : Math.max(0, 1 - (now - ui.typing) / 1000)) - energy) * .07;
+      energy += (Math.max(0, 1 - (now - ui.typing) / 1000) - energy) * .07;
       time += Math.min(.05, (now - last) / 1000) * (.45 + energy * 2);
       last = now;
       scene.draw({ time, energy, origin: compact ? [.78, .5] : [.912, .445] });

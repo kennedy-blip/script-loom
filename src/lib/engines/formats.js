@@ -1,7 +1,7 @@
 import { nativeAndroid, nativeSave } from '../native.js';
 import { notice } from '../studio.svelte.js';
 import { parseFountain } from './fountainParser.js';
-import { plainText } from './pageLayout.js';
+import { emphasis } from './emphasis.js';
 
 export function download(name, type, data) {
   if (nativeAndroid) {
@@ -34,7 +34,11 @@ export function readFountain(text,name) {
 const types = { scene_heading:'Scene Heading', character:'Character', dialogue:'Dialogue', parenthetical:'Parenthetical',
   transition:'Transition', action:'Action', lyrics:'Lyrics', centered:'Action', section:'General', synopsis:'General' };
 const escape = s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const paragraph = (type,text,attr='')=>`<Paragraph Type="${type}"${attr}><Text>${escape(text)}</Text></Paragraph>`;
+function paragraph(type,text,attr='',rich=false) {
+  const runs=rich?emphasis(text):[{text}];
+  const body=runs.map(r=>`<Text${r.style?` Style="${r.style}"`:''}>${escape(r.text)}</Text>`).join('');
+  return `<Paragraph Type="${type}"${attr}>${body}</Paragraph>`;
+}
 export function writeFDX(record,tokens) {
   let body='', newPage=false;
   for (const t of tokens) {
@@ -48,7 +52,7 @@ export function writeFDX(record,tokens) {
     if (t.number) attr+=` Number="${escape(t.number)}"`;
     newPage=false;
     const marker=t.type==='section'?'# ':t.type==='synopsis'?'= ':'';
-    body+=paragraph(types[t.type],marker+plainText(t.text),attr)+'\n';
+    body+=paragraph(types[t.type],marker+t.text,attr,true)+'\n';
   }
   const title=Object.keys(fields).filter(k=>record[k]).map(k=>paragraph('General',record[k],` Alignment="Center" ScriptLoomField="${k}"`)).join('');
   return `<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n<FinalDraft DocumentType="Script" Template="No" Version="1"><Content>${body}</Content><TitlePage><Content>${title}</Content></TitlePage></FinalDraft>`;
@@ -65,6 +69,7 @@ export function readFDX(text,name) {
     if (Object.hasOwn(fields,key)) info[key]=p.textContent;
     else if (info.title===name && p.textContent.trim()) info.title=p.textContent.trim();
   }
+  if (paragraphs.length) info.includeTitle=true;
   const blocks=[];
   function add(p, right=false) {
     const d=p.querySelector('DualDialogue');

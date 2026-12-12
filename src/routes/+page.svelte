@@ -43,10 +43,10 @@
   <Projection/>
   <main class:pushed={!!ui.drawer} inert={!!ui.drawer}>
     {#if !ui.focus}<Header title={project.record.title} create={()=>project.create()}/>{/if}
-    {#if ui.ready && ui.mode==='write'}<ScriptCanvas/>{:else if ui.ready}<TeleprompterView/>{/if}
+    {#if ui.ready && ui.mode==='write'}<ScriptCanvas/>{:else if ui.ready && !project.record.indexPending}<TeleprompterView/>{/if}
     {#if ui.mode==='write' && !ui.focus}<Dock/>{/if}
   </main>
-  {#if ui.drawer}
+  {#if ui.drawer && !project.record.indexPending}
     {#key ui.drawer}
       <Drawer>
         {#await import('$lib/components/StudioPanel.svelte')}

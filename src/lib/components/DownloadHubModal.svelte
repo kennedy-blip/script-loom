@@ -5,7 +5,7 @@
   import Phone from '@lucide/svelte/icons/smartphone';
   import { nativeAndroid } from '$lib/native.js';
   import { bootstrap, bootstrapName, apkMime } from '$lib/apk/archive.js';
-  import { nativeBuild, releaseURL, releasePath, version } from '$lib/apk/release.js';
+  import { nativeBuild, releaseURL, releasePath, version, repo } from '$lib/apk/release.js';
   import { download } from '$lib/engines/formats.js';
   import { sha256 } from '$lib/codec.js';
   import { notice } from '$lib/studio.svelte.js';
@@ -68,6 +68,9 @@
       <div class="between"><small>{checking?'Checking the native build…':offline?'Offline · generated on this device':'Native build not available right now.'}</small>
         {#if !checking && !offline}<button class="accent" onclick={check}>Retry</button>{/if}
       </div>
+      {#if !checking && !offline}
+        <a class="accent" href="https://github.com/{repo}/releases" rel="noreferrer" target="_blank">Check GitHub Releases</a>
+      {/if}
     {/if}
   {/if}
   <div class="between">

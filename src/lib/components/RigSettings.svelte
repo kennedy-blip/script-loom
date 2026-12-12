@@ -2,9 +2,8 @@
   import Horizontal from '@lucide/svelte/icons/flip-horizontal-2';
   import Vertical from '@lucide/svelte/icons/flip-vertical-2';
   import Mic from '@lucide/svelte/icons/mic';
-  import { prefs, openPanel, ui, changeMode } from '$lib/studio.svelte.js';
+  import { prefs, openPanel, ui, changeMode, notice } from '$lib/studio.svelte.js';
   import { session,toggleVoice } from '$lib/devices.svelte.js';
-  import { notice } from '$lib/studio.svelte.js';
   import { nativeAndroid, LoomPrompter } from '$lib/native.js';
   let mapping=$state('');
   function capture(e) {
@@ -15,9 +14,10 @@
     prefs.pedals[mapping]=e.code;
     mapping='';
   }
-  const ranges=[['wpm','Reading speed',60,400,5,'WPM'],['size','Text size',24,120,2,'px'],['margin','Side margins',5,28,1,'%'],['eyeline','Eye-line position',18,74,1,'%'],['glow','Guide intensity',0,100,1,'%']];
+  let width=$state(window.innerWidth);
+  let ranges=$derived([['wpm','Reading speed',60,400,5,'WPM'],[width<600||ui.phone?'phoneSize':'size','Text size',24,120,2,'px'],['margin','Side margins',5,28,1,'%'],['eyeline','Eye-line position',18,74,1,'%'],['glow','Guide intensity',0,100,1,'%']]);
 </script>
-<svelte:window onkeydown={capture}/>
+<svelte:window bind:innerWidth={width} onkeydown={capture}/>
 <div class="stack">
   <div class="label">Reading glass</div>
   {#each ranges as [key,name,min,max,step,unit]}
@@ -37,7 +37,7 @@
 <div class="stack">
   <button class="btn" class:selected={prefs.voiceSync} onclick={toggleVoice}><Mic size={16}/>{prefs.voiceSync||session.voiceTest?'Turn off voice sync':'Enable voice sync'}</button>
   <button class="btn" onclick={()=>openPanel('permissions')}>Permissions & devices</button>
-  <button class="btn" onclick={()=>Object.assign(prefs,{wpm:180,size:60,margin:12,eyeline:40,glow:70,flipX:false,flipY:false})}>Reset reading glass</button>
+  <button class="btn" onclick={()=>Object.assign(prefs,{wpm:180,size:60,phoneSize:38,margin:12,eyeline:40,glow:70,flipX:false,flipY:false})}>Reset reading glass</button>
 </div>
 <div class="stack">
   <div class="label">Bluetooth pedal keys</div>

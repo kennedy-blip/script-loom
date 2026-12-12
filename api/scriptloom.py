@@ -1,10 +1,9 @@
 """No database, imports of user scripts or Python dependencies on the web path."""
 from http.server import BaseHTTPRequestHandler
-import base64
 import json
-import zlib
 from urllib.parse import urlparse, parse_qs
 from python_script.parity import run
+from python_script.share import resolve, MAX_REQUEST
 
 
 class handler(BaseHTTPRequestHandler):
@@ -31,20 +30,9 @@ class handler(BaseHTTPRequestHandler):
             return self.respond(404, {'error': 'Unknown endpoint'})
         try:
             size = int(self.headers.get('Content-Length', 0))
-            if size < 1 or size > 4_000_000:
+            if not 0 < size <= MAX_REQUEST:
                 raise ValueError()
-            code = json.loads(self.rfile.read(size))['code']
-            if not isinstance(code, str) or not code.startswith('SCRIPT-LOOM://v1:'):
-                raise ValueError()
-            encoded = code.split(':')[-1]
-            raw = base64.urlsafe_b64decode(encoded + '=' * (-len(encoded) % 4))
-            dec = zlib.decompressobj()
-            data = dec.decompress(raw, 16_000_000)
-            if not dec.eof:
-                raise ValueError()
-            script = json.loads(data)
-            if not isinstance(script['raw'], str):
-                raise ValueError()
-        except (ValueError, TypeError, zlib.error, KeyError, RecursionError):
+            script = resolve(self.rfile.read(size))
+        except ValueError:
             return self.respond(400, {'error': 'Invalid ScriptLoom code'})
         self.respond(200, script)

@@ -5,7 +5,7 @@ self.addEventListener('install',event=>{
   event.waitUntil((async()=>{
     const cache=await caches.open(cacheName);
     // Atomic addition: avoid activating a partial studio with missing chunks.
-    await cache.addAll(assets.map(url=>new Request(url,{cache:'reload'})));
+    await cache.addAll(assets.map(url=>new Request(url,{cache:url.startsWith('/assets/')?'force-cache':'reload'})));
   })());
 });
 self.addEventListener('activate',event=>{

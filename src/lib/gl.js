@@ -27,12 +27,14 @@ export function surface(canvas, fragment, maxWidth = 960) {
     if (!uniforms.has(key)) uniforms.set(key, gl.getUniformLocation(program, key));
     return uniforms.get(key);
   };
+  let painted=false;
   function resize() {
     const scale = Math.min(1, maxWidth / canvas.clientWidth);
     canvas.width = Math.max(1, Math.round(canvas.clientWidth * scale));
     canvas.height = Math.max(1, Math.round(canvas.clientHeight * scale));
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniform2f(location('size'), canvas.width, canvas.height);
+    if (painted) gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
@@ -45,9 +47,12 @@ export function surface(canvas, fragment, maxWidth = 960) {
         else gl.uniform1f(location(key), value);
       }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      painted=true;
     },
     dispose() {
       observer.disconnect();
+      delete canvas.dataset.renderer;
+      gl.useProgram(null);
       gl.deleteProgram(program);
       gl.clear(gl.COLOR_BUFFER_BIT);
     }

@@ -1,16 +1,25 @@
 import { plainText } from '../engines/pageLayout.js';
-import { isHeading } from '../engines/fountainParser.js';
+import { isHeading, parseFountain } from '../engines/fountainParser.js';
 
 export const elements = {
   scene_heading:'Scene Heading', action:'Action', character:'Character', dialogue:'Dialogue',
   parenthetical:'Parenthetical', transition:'Transition', centered:'Centered', lyrics:'Lyrics'
 };
-export const cycle = ['action','character','parenthetical','transition','scene_heading'];
+export const cycle = ['action','character','parenthetical','transition'];
 export function sourceRange(raw, pos) {
   const start = pos ? raw.lastIndexOf('\n',pos-1)+1 : 0;
   const next = raw.indexOf('\n',pos);
   const end = next<0 ? raw.length : next;
   return { start, end, text:raw.slice(start,end), line:raw.slice(0,start).split('\n').length-1 };
+}
+// The full page plan can be one worker pass behind rapid keystrokes. Route
+// Tab, Enter and character capitalization from the current Fountain block.
+export function editingType(raw, pos, pending) {
+  const range=sourceRange(raw,pos);
+  if (pending?.line===range.line) return pending.type;
+  const start=Math.max(0,raw.lastIndexOf('\n\n',range.start-2));
+  const block=raw.slice(start,range.end);
+  return parseFountain(block).findLast(t=>!t.type.startsWith('dual_dialogue_'))?.type || 'action';
 }
 export function changeElement(raw, pos, type) {
   const { start,end,text,line } = sourceRange(raw,pos);
@@ -77,8 +86,7 @@ export function displayMap(token, source, start) {
   }
   return { type,map,styles };
 }
-export function rowsFor(page,plan) {
-  const byIndex = new Map();
+export function rowsFor(page,plan,byIndex=new Map()) {
   return page.lines.map(line=>{
     const {index,offset,type,text}=line;
     if (type==='more'||type==='continued') return { ...line, points:[] };
@@ -86,8 +94,14 @@ export function rowsFor(page,plan) {
     if (!byIndex.has(index)) byIndex.set(index, displayMap(token,plan.source[token.line],start));
     const {map,styles}=byIndex.get(index);
     const points=map.slice(offset,offset+Array.from(text).length+1);
-    const end = points.length+offset===map.length ? start+plan.source[token.line].length : (map[points.length+offset]??points.at(-1))-1;
-    return {...line, points, styles, line:token.line, start:offset===0?start:points[0], end};
+    const last=points.length+offset===map.length;
+    const end=last ? start+plan.source[token.line].length : (map[points.length+offset]??points.at(-1))-1;
+    // The parser trims spaces, but the caret must advance when typing a
+    // space at the end of a line. Don't surface hidden markup or notes.
+    let tail=last ? plan.source[token.line].slice(points.at(-1)-start) : '';
+    if (!/^ +$/.test(tail)) tail='';
+    for (let i=0;i<tail.length;i++) points.push(points.at(-1)+1);
+    return {...line, text:line.text+tail, points, styles, line:token.line, start:offset===0?start:points[0], end};
   });
 }
 export function findRow(rows, pos) { return rows.find(r=>r.points.length && r.start<=pos && r.end>=pos); }

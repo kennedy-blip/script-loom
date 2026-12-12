@@ -7,6 +7,15 @@ export async function serve(req,res,preview) {
     res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});
     res.end(JSON.stringify(data));
   }
+  // Capacitor serves the embedded site from this origin on Android. Pairing
+  // explicitly selects the same HTTPS deployment as the browser client.
+  if (req.headers.origin==='https://localhost') {
+    res.setHeader('Access-Control-Allow-Origin',req.headers.origin);
+    res.setHeader('Vary','Origin');
+    res.setHeader('Access-Control-Allow-Methods','POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers','Content-Type');
+    if(req.method==='OPTIONS') return send(200);
+  }
   if(req.method!=='POST') return send(405);
   if(!req.headers['content-type']?.startsWith('application/json')) return send(415);
   if(+req.headers['content-length']>limit) return send(413);

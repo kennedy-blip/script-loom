@@ -21,15 +21,28 @@ export async function unseal(text, code) {
 }
 export const backoff=attempts=>Math.min(300000,1000*2**Math.min(attempts,9));
 
-async function remote(code, version, data) {
-  const response=await fetch('/api/sync',{
+export function syncOrigin(server) {
+  if (!server) return ''; // Same-origin web app
+  let url;
+  try { url=new URL(server); } catch { /* display the same hint for a malformed URL */ }
+  if (url?.protocol!=='https:' || url.username || url.password || url.pathname!=='/' || url.search || url.hash) {
+    throw new Error('Enter the HTTPS address of your hosted studio, without a path.');
+  }
+  return url.origin;
+}
+async function remote({code,server}, version, data) {
+  const response=await fetch(syncOrigin(server)+'/api/sync',{
     method:'POST', headers:{'Content-Type':'application/json'}, signal:AbortSignal.timeout(15000),
     body:JSON.stringify({key:await address(code),version,data})
   });
   if (response.status===409) throw new Error('Newer edits on another device');
   if (response.status===413) throw new Error('Project too large to sync. Export a copy.');
   if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new Error('Sync service unavailable. Changes stay on this device.');
-  return response.json();
+  const result=await response.json();
+  if (!Number.isSafeInteger(result?.version) || result.version<0 || (data && result.version!==version+1)) {
+    throw new Error('Unexpected sync response. Check the studio address.');
+  }
+  return result;
 }
 export class SyncQueue {
   #links={};
@@ -44,7 +57,7 @@ export class SyncQueue {
     this.#links=state?.links || {};
     for(const entry of state?.jobs || []) this.#jobs.set(entry.id,entry);
     this.#project.onSave((id,deleted)=>deleted?this.disconnect(id):this.enqueue(id));
-    this.#status([...this.#jobs.values()],this.#links);
+    this.#status([...this.#jobs.values()],{...this.#links});
     this.#timer=setInterval(this.flush,1500);
     window.addEventListener('online',this.flush);
     this.flush();
@@ -64,22 +77,26 @@ export class SyncQueue {
     delete this.#links[id];this.#jobs.delete(id);
     return this.#persist();
   }
-  async connect() {
+  async connect(server='') {
     const code=encode(crypto.getRandomValues(new Uint8Array(32)));
     const data=this.#project.snapshot();
-    const result=await remote(code,0,await seal(data,code));
-    this.#links[data.id]={code,version:result.version,temporary:result.temporary,check:0};
+    const result=await remote({code,server},0,await seal(data,code));
+    const saved=await load(data.id);
+    if (!saved) throw new Error('The local screenplay could not be found.');
+    this.#links[data.id]={code,server,version:result.version,temporary:result.temporary,check:0};
+    if (JSON.stringify(saved.clock)!==JSON.stringify(data.clock)) this.enqueue(data.id);
     await this.#persist();
     return code;
   }
-  async join(code) {
+  async join(code,server='') {
     if (!/^[\w-]{43}$/.test(code)) throw new Error('Check the device code.');
-    const result=await remote(code,0);
+    const result=await remote({code,server},0);
     if (!result.data) throw new Error('No project found for this code.');
     const doc=await unseal(result.data,code);
     const local=await load(doc.id);
-    this.#links[doc.id]={code,version:result.version,temporary:result.temporary,check:0};
-    this.#project.activate(local?mergeScripts(local,doc):doc);
+    this.#links[doc.id]={code,server,version:result.version,temporary:result.temporary,check:0};
+    const snapshot=local?mergeScripts(local,doc):doc;
+    this.#project.activate(snapshot);
     await this.#persist();
   }
   flush=async()=>{
@@ -91,30 +108,34 @@ export class SyncQueue {
         if ((job?.next??link.check)>Date.now()) continue;
         link.check=Date.now()+15000;
         try {
-          const head=await remote(link.code,link.version);
+          const head=await remote(link,link.version);
           if (this.#links[id]!==link || this.#jobs.get(id)!==job) continue;
+          if (!head.data && !job) continue;
           const local=await load(id);
           if (!local) { await this.disconnect(id);continue; }
+          if (local.indexPending) continue;
           const merged=head.data?mergeScripts(local,await unseal(head.data,link.code)):local;
           if (this.#jobs.get(id)!==job || this.#links[id]!==link) continue;
           if (head.data) {
             const {scenes,characters,revisions,...record}=merged;
             await save(record,{scenes,characters,revisions,removed:{scenes:merged.deleted.map(s=>s.id),
               characters:local.characters.filter(c=>!characters.some(m=>m.id===c.id)).map(c=>c.id)}});
-            if(this.#jobs.get(id)!==job) continue;
+            if(this.#jobs.get(id)!==job || this.#links[id]!==link) continue;
             if(id===this.#project.id) this.#project.receive(merged);
           }
           link.version=head.version;
           if (job) {
-            const result=await remote(link.code,head.version,await seal(merged,link.code));
+            const packet=await seal(merged,link.code);
+            if (this.#links[id]!==link || this.#jobs.get(id)!==job) continue;
+            const result=await remote(link,head.version,packet);
             link.version=result.version;
             if (job===this.#jobs.get(id)) this.#jobs.delete(id);
           }
           if (job||head.data) await this.#persist();
-        } catch {
+        } catch (error) {
           if (job && job===this.#jobs.get(id)) {
             const attempts=job.attempts+1;
-            this.#jobs.set(id,{id,attempts,next:Date.now()+backoff(attempts)});
+            this.#jobs.set(id,{id,attempts,next:Date.now()+backoff(attempts),tooLarge:error.message.includes('too large')});
             await this.#persist().catch(()=>{});
           }
         }

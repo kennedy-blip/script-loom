@@ -9,12 +9,15 @@ import android.media.AudioManager
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
+import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import androidx.core.content.FileProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.json.JSONArray
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,6 +45,42 @@ class StudioInstrumentedTest {
             SystemClock.sleep(125)
         }
         throw AssertionError("Timed out: $label")
+    }
+
+    private fun tapAndType(app: ActivityScenario<MainActivity>) {
+        // A synthetic DOM click misses WebView's touch → compatibility mouse
+        // sequence. Dispatch a touchscreen tap through Android instead, then
+        // inject a keyboard event through the focused view, not JavaScript.
+        eventually("first script line") {
+            js(app, "!document.querySelector('#slate') && !!document.querySelector('.line.active .ink')") == "true"
+        }
+        val point = JSONArray(js(app, """(() => {
+            const rect = document.querySelector('.line.active .ink').getBoundingClientRect();
+            return [(rect.right + 3) / innerWidth, (rect.top + rect.height / 2) / innerHeight];
+        })()"""))
+        var x = 0f
+        var y = 0f
+        app.onActivity {
+            val web = it.bridge.webView
+            val location = IntArray(2)
+            web.getLocationOnScreen(location)
+            x = location[0] + web.width * point.getDouble(0).toFloat()
+            y = location[1] + web.height * point.getDouble(1).toFloat()
+        }
+        val runner = InstrumentationRegistry.getInstrumentation()
+        val down = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            try { runner.sendPointerSync(event) } finally { event.recycle() }
+        }
+        eventually("tap retained keyboard focus") {
+            js(app, "document.activeElement === document.querySelector('.capture')") == "true"
+        }
+        runner.sendKeyDownUpSync(KeyEvent.KEYCODE_X)
+        eventually("Android key reached the tapped line") {
+            js(app, "document.querySelector('.capture').value.toUpperCase().startsWith('EXT. CEMETERY - DAYX')") == "true"
+        }
     }
 
     private fun readTwoLines(app: ActivityScenario<MainActivity>) {
@@ -112,6 +151,7 @@ class StudioInstrumentedTest {
             }
             Log.i("StudioTest", js(app, "navigator.userAgent"))
             eventually("bundled editor") { js(app, "!!document.querySelector('.capture')") == "true" }
+            tapAndType(app)
             js(app, """(() => {
                 const field = document.querySelector('.capture');
                 field.value += '\n\nEXT. OFFLINE - NIGHT';

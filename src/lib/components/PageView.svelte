@@ -6,7 +6,7 @@
   let scenes = $derived(new Map(project.scenes.map(s=>[s.line,s.order+1])));
   const special = ['character','continued','scene_heading','transition'];
 </script>
-<div class="paper" style:--tint={revision?colors[revision.color]:null} class:narrow style:height="{fullHeight}px" role="group" aria-label="Page {page.number}" data-page={page.number} onpointerdown={onpick}>
+<div class="paper" style:--tint={revision?colors[revision.color]:null} class:narrow style:height="{fullHeight}px" role="group" aria-label="Page {page.number}" data-page={page.number} onpointerdown={onpick} onpointerup={onpick}>
   <div class="number">{page.number}.</div>
   {#if revision}<div class="revision">{revision.color} · {new Date(revision.timestamp).toLocaleDateString()}</div>{/if}
   {#each rows as row}

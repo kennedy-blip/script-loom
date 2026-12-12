@@ -12,7 +12,8 @@
     "build": "npm run guard && vite build",
     "preview": "vite preview",
     "test": "node --test tests/*.test.js",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "bench": "node scripts/measure.js"
   },
   "dependencies": {
     "@bjorn3/browser_wasi_shim": "^0.4.2",

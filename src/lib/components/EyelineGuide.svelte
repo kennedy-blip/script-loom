@@ -1,14 +1,15 @@
 <script>
-  import { onMount } from 'svelte';
   import { surface } from '$lib/gl.js';
   import { prefs } from '$lib/studio.svelte.js';
   import shader from '../../shaders/eyeline-glow.frag?raw';
   let {height, font}=$props();
   let canvas;
   let layer=$state.raw(null);
-  onMount(()=>{
-    if(prefs.theme!=='eco') layer=surface(canvas,shader,900);
-    return ()=>layer?.dispose();
+  let eco=$derived(prefs.theme==='eco');
+  $effect(()=>{
+    const render=eco?null:surface(canvas,shader,900);
+    layer=render;
+    return ()=>render?.dispose();
   });
   $effect(()=>{
     const size=font, eye=prefs.eyeline, theme=prefs.theme, power=prefs.glow/100;

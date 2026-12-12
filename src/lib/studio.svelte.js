@@ -8,13 +8,13 @@ export const themes = [
 export const roles = ['Standard', 'Pro', 'Admin'];
 export const prefs = $state({
   theme: 'obsidian', tier: 'Pro', preset: 'Studio Pro', zoom: 100,
-  wpm: 180, size: 60, margin: 12, eyeline: 40, glow: 70, flipX: false, flipY: false,
+  wpm: 180, size: 60, phoneSize: 38, margin: 12, eyeline: 40, glow: 70, flipX: false, flipY: false,
   orientation: 'auto', hardwareFlip:false, quietStage:false, pedals:{ toggle:'Enter', faster:'PageUp', slower:'PageDown' },
   voiceSync: false, firstUse: true, lastId: null
 });
 export const ui = $state({
   ready: false, offline: '', mode: 'write', drawer: '', menu: '', phone: false, focus: false,
-  toast: '', typing: 0, playing: false, page: 1, saved: 'Saved locally'
+  toast: '', typing: 0, playing: false, page: 1, saved: 'Saved locally', saveMs: null, workerMs: null
 });
 export const panels = {
   settings: 'Studio settings', permissions: 'Permissions & devices', inspector: 'Admin Inspector',
@@ -40,7 +40,7 @@ export function openPanel(key = '') {
 }
 export function changeMode(mode) {
   openPanel();
-  ui.focus = false;
+  ui.focus = mode==='prompt' && prefs.preset==='Live Stage';
   ui.mode = mode;
   ui.playing = mode === 'prompt';
 }
