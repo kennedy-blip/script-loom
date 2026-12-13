@@ -9,6 +9,7 @@ Run checks against a fresh production build. Use a disposable browser profile or
 | Area | What to verify | Where |
 | --- | --- | --- |
 | Studio shell | Four themes; desktop and phone layouts; Standard gates; Admin Inspector; Live Stage entered from Prompt; no active WebGL renderer in Eco-Glass | [`studio.spec.js`](../tests/browser/studio.spec.js) |
+| Announcements | A simulated active banner keeps Prompt, the phone menu and the toolbar clickable and gives its row back on dismissal; the Home Beacon pill sits above the phone dock, hides while its panel or maintenance screen is open, and leaves the Back to desktop control reachable | [`studio.spec.js`](../tests/browser/studio.spec.js) |
 | Engine parity | Compare the JavaScript and Python results as objects and serialized JSON, excluding machine-dependent runtime timings | [`engines.test.js`](../tests/engines.test.js), [shared vectors](../python_script/tests/golden_vectors.json) |
 | Writing | Heading → action → character → dialogue on rows 1, 3, 5, 6; immediate reload; five stores; touch focus; mobile input events; worker interrupted during a 120-page edit | [`studio.spec.js`](../tests/browser/studio.spec.js), [`editor.test.js`](../tests/editor.test.js) |
 | Prompting | Manual movement, pause, speed, mirror, denied mic, injected recognition result, word center within 2 px of the guide, analog triggers at different frame rates | [`studio.spec.js`](../tests/browser/studio.spec.js), [`input.test.js`](../tests/input.test.js) |

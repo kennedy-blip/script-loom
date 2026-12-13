@@ -6,7 +6,7 @@ async function open(page) {
   await expect(page.locator('.paper').first()).toBeVisible();
 }
 
-test('Home Beacon leaves the toolbar usable and returns the space on dismissal',async({page})=>{
+test('Home Beacon live banner leaves the toolbar usable and returns the space on dismissal',async({page})=>{
   // Exercise an active notice even when the live feed is empty or offline.
   await page.route('https://home-beacon.vercel.app/home-beacon.js',route=>route.fulfill({
     contentType:'application/javascript',body:`{
@@ -33,6 +33,55 @@ test('Home Beacon leaves the toolbar usable and returns the space on dismissal',
   await expect(page.getByRole('button',{name:'New screenplay'})).toBeVisible();
   await close.click();
   await expect(page.locator('.frame')).toHaveCSS('height','844px');
+});
+
+test('Home Beacon banner, maintenance, launcher and panel state',async({page})=>{
+  // Mirror the deployed house client's launcher, panel and maintenance classes.
+  const css=`.hb-launcher{position:fixed;z-index:2147483645;right:16px;bottom:16px;border:1px solid #dcd9fa;border-radius:999px;background:#fff;color:#45425e;padding:8px 12px;box-shadow:0 5px 22px #27223b24;font:12px system-ui;cursor:pointer}.hb-launcher i{display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:#43b58a}.hb-panel{position:fixed;z-index:2147483645;right:16px;bottom:62px;width:min(340px,calc(100vw - 32px));height:220px;background:#fff}.hb-maintenance{position:fixed;inset:0;z-index:2147483644;background:#f5f3ed}`;
+  await page.route('https://home-beacon.vercel.app/home-beacon.js',route=>route.fulfill({
+    contentType:'application/javascript',body:`{
+      const style=document.createElement('style');style.textContent=${JSON.stringify(css)};document.head.append(style);
+      const launcher=document.createElement('button');
+      launcher.className='hb-launcher';launcher.type='button';
+      const dot=document.createElement('i');const label=document.createElement('span');label.textContent='Home Beacon · feed checked';
+      launcher.append(dot,label);
+      launcher.addEventListener('click',()=>{
+        const panel=document.createElement('section');panel.className='hb-panel';panel.setAttribute('role','dialog');panel.style.pointerEvents='none';
+        document.body.append(panel);
+      });
+      document.body.append(launcher);
+      window.hbMaintenance=()=>{const page=document.createElement('main');page.className='hb-maintenance';document.body.append(page);};
+    }`
+  }));
+  await open(page);
+  const launcher=page.getByRole('button',{name:/Home Beacon/});
+  await expect(launcher).toBeVisible();
+  await page.getByTitle('Prompt · Teleprompter').click();
+  await expect(page.locator('.roll.ready')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({width:390,height:844});
+  await page.getByTitle('Menu',{exact:true}).click();
+  const menuActions=page.getByRole('button',{name:'New screenplay'});
+  await expect(menuActions).toBeVisible();
+  // The pill sits above the phone dock instead of on top of its tools.
+  const pill=await launcher.boundingBox(), shelf=await page.getByRole('navigation',{name:'Studio tools'}).boundingBox();
+  expect(pill.y+pill.height).toBeLessThan(shelf.y);
+  await page.keyboard.press('Escape');
+  // Tapping the pill must fail if any part of it lies under the dock.
+  await launcher.click();
+  await expect(page.locator('.hb-panel')).toHaveCount(1);
+  await expect(page.locator('.hb-launcher')).toHaveCSS('display','none');
+  await page.locator('.hb-panel').evaluate(panel=>panel.remove());
+  await expect(page.locator('.hb-launcher')).toBeVisible();
+  // The desktop Phone-frame control above it on the right stays tappable.
+  await page.setViewportSize({width:1366,height:820});
+  await page.getByTitle('Mobile APK frame preview').click();
+  const exit=page.getByRole('button',{name:/Back to desktop|Exit mobile preview/});
+  await expect(exit.first()).toBeVisible();
+  await exit.first().click();
+  await expect(exit).toHaveCount(0);
+  await page.evaluate(()=>window.hbMaintenance());
+  await expect(page.locator('.hb-launcher')).toHaveCSS('display','none');
 });
 
 test('themes, phone frame, access tiers and live two-runtime audit',async({page})=>{

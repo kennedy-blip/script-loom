@@ -8,8 +8,18 @@
 body,#app { width:100%; overflow:hidden; overscroll-behavior:none }
 body { height:100dvh; display:grid; grid-template-rows:auto minmax(0,1fr) }
 #app { grid-row:2; position:relative; display:grid; grid-template-rows:minmax(0,1fr); place-items:center; background:radial-gradient(circle at center,#2a2929,#0c0e12 78%) }
-/* Home Beacon appends its notice to body. Give it a row instead of covering
-   the studio controls; the row collapses on dismissal or offline. */
+/* Home Beacon appends a launcher pill and, during maintenance, a full page.
+   Move the launcher into the studio frame so it clears the status bar, dock
+   and phone menu instead of covering their controls. Announcements keep their
+   own row above the studio and collapse when dismissed or offline. */
+body > .hb-launcher {
+  position:absolute; inset:auto; right:16px; bottom:calc(var(--safe-bottom,0px) + 80px);
+  z-index:21; display:inline-flex; align-items:center; gap:7px; padding:6px 10px;
+  font-size:11.5px; border-radius:999px; box-shadow:0 4px 16px #0007;
+}
+body > .hb-launcher i { margin:0 }
+body:has(> .hb-panel) > .hb-launcher, body:has(> .hb-maintenance) > .hb-launcher { display:none }
+body > .hb-launcher :is(i,span) { pointer-events:none }
 body > .hb-notice {
   grid-row:1; justify-self:center; position:relative; inset:auto; transform:none;
   margin-top:env(safe-area-inset-top,0px); max-height:30dvh; overflow:auto; overflow-wrap:anywhere;
